@@ -26,7 +26,7 @@ import {
   type BoneRegionId,
 } from '../data/bonesData';
 import { PRACTICAL_NURSING_LANDMARKS } from '../data/workshopData';
-import type { BoneViewAngle } from '../three/SkeletonSceneManager';
+import type { BoneSide, BoneViewAngle } from '../three/SkeletonSceneManager';
 import { LandmarksView } from './LandmarksView';
 import type { ActivePanelTab } from './TopBar';
 import { WorkshopView } from './WorkshopView';
@@ -46,6 +46,7 @@ interface SidePanelProps {
   onClose: () => void;
   onSelectTab: (tab: ActivePanelTab) => void;
   selectedBone: BoneInfo | null;
+  selectedBoneSide?: BoneSide | null;
   onSelectBone: (boneId: string, focusCamera?: boolean) => void;
   onFocusSelectedBone: () => void;
   onFocusBoneAngle: (angle: BoneViewAngle) => void;
@@ -71,6 +72,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   onClose,
   onSelectTab,
   selectedBone,
+  selectedBoneSide = null,
   onSelectBone,
   onFocusSelectedBone,
   onFocusBoneAngle,
@@ -264,10 +266,24 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                   <span className="font-mono-num">{selectedBone.countInBody} عدد</span>
                 </div>
 
-                <h2 className="text-base md:text-lg font-bold text-slate-100 leading-snug">{selectedBone.persianName}</h2>
+                <h2 className="text-base md:text-lg font-bold text-slate-100 leading-snug">
+                  {selectedBone.persianName}
+                  {selectedBoneSide === 'right'
+                    ? ' (سمت راست)'
+                    : selectedBoneSide === 'left'
+                    ? ' (سمت چپ)'
+                    : ''}
+                </h2>
 
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="font-latin font-semibold text-teal-300">{selectedBone.latinName}</span>
+                  <span className="font-latin font-semibold text-teal-300">
+                    {selectedBone.latinName}
+                    {selectedBoneSide === 'right'
+                      ? ' · Dexter'
+                      : selectedBoneSide === 'left'
+                      ? ' · Sinister'
+                      : ''}
+                  </span>
                   <span aria-hidden="true" className="text-slate-600">
                     /
                   </span>

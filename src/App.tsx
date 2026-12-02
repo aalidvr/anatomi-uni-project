@@ -24,18 +24,27 @@ import { BONE_MAP, BONE_NEIGHBORS, NURSING_QUIZ_QUESTIONS, type BoneRegionId } f
 import {
   SkeletonSceneManager,
   type AnimationMode,
+  type BoneSide,
   type BoneViewAngle,
   type NavigationMode,
   type ScreenAnchor,
   type VisualStyleMode,
 } from './three/SkeletonSceneManager';
 
+const formatSideFa = (side: BoneSide | null): string =>
+  side === 'right' ? ' (سمت راست)' : side === 'left' ? ' (سمت چپ)' : '';
+
+const formatSideLatin = (side: BoneSide | null): string =>
+  side === 'right' ? ' · Dexter' : side === 'left' ? ' · Sinister' : '';
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<SkeletonSceneManager | null>(null);
 
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [selectedBoneSide, setSelectedBoneSide] = useState<BoneSide | null>(null);
   const [hoveredBoneId, setHoveredBoneId] = useState<string | null>(null);
+  const [hoveredBoneSide, setHoveredBoneSide] = useState<BoneSide | null>(null);
   const [projectedAnchor, setProjectedAnchor] = useState<ScreenAnchor | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
@@ -79,15 +88,17 @@ export default function App() {
     if (!container) return;
 
     const manager = new SkeletonSceneManager(container, {
-      onSelectBone: (boneId) => {
+      onSelectBone: (boneId, side) => {
         setSelectedBoneId(boneId);
+        setSelectedBoneSide(boneId ? side ?? 'midline' : null);
         setActiveBoneViewAngle('iso');
 
         if (boneId && activeTabRef.current === 'quiz') {
           const targetQ = NURSING_QUIZ_QUESTIONS[quizIndexRef.current];
           setQuizLastClickedId(boneId);
+          const isMatch = boneId === targetQ.targetBoneId || Boolean(targetQ.acceptedBoneIds?.includes(boneId));
           if (quizResultRef.current !== 'correct') {
-            if (boneId === targetQ.targetBoneId) {
+            if (isMatch) {
               setQuizResult('correct');
               setQuizScore((s) => s + 1);
               setQuizAnsweredCount((c) => c + 1);
@@ -108,8 +119,9 @@ export default function App() {
           }
         }
       },
-      onHoverBone: (boneId) => {
+      onHoverBone: (boneId, side) => {
         setHoveredBoneId(boneId);
+        setHoveredBoneSide(boneId ? side ?? 'midline' : null);
       },
       onProjectedAnchor: (anchor) => {
         setProjectedAnchor(anchor);
@@ -139,6 +151,7 @@ export default function App() {
         });
       } else if (e.key === 'Escape') {
         setSelectedBoneId(null);
+        setSelectedBoneSide(null);
         setIsolateSelected(false);
         sceneRef.current?.setIsolateSelected(false);
         sceneRef.current?.setSelectedBone(null, false);
@@ -159,6 +172,7 @@ export default function App() {
 
   const handleSelectBoneFromUI = useCallback((boneId: string, focusCamera = true) => {
     setSelectedBoneId(boneId);
+    setSelectedBoneSide(null);
     setActiveBoneViewAngle('iso');
     sceneRef.current?.setSelectedBone(boneId, focusCamera);
   }, []);
@@ -207,6 +221,7 @@ export default function App() {
         setIsolateSelected(false);
         sceneRef.current?.setIsolateSelected(false);
         setSelectedBoneId(null);
+        setSelectedBoneSide(null);
         sceneRef.current?.setSelectedBone(null, false);
       }
     },
@@ -310,6 +325,7 @@ export default function App() {
     setQuizResult('pending');
     setQuizLastClickedId(null);
     setSelectedBoneId(null);
+    setSelectedBoneSide(null);
     sceneRef.current?.setSelectedBone(null, false);
     sceneRef.current?.focusRegion('full');
   }, []);
@@ -321,6 +337,7 @@ export default function App() {
     setQuizScore(0);
     setQuizAnsweredCount(0);
     setSelectedBoneId(null);
+    setSelectedBoneSide(null);
     sceneRef.current?.setSelectedBone(null, false);
     sceneRef.current?.focusRegion('full');
   }, []);
@@ -464,8 +481,14 @@ export default function App() {
       {/* Subtle Hover Readout (Desktop) */}
       {hoveredBone && hoveredBone.id !== selectedBoneId && !presentationMode && (
         <div className="fixed top-[88px] left-4 z-20 pointer-events-none px-3.5 py-2 rounded-lg bg-[#101826]/95 border border-slate-700/70 shadow-lg hidden md:block">
-          <p className="text-xs font-semibold text-slate-100">{hoveredBone.persianName}</p>
-          <p className="font-latin text-[11px] text-amber-300 mt-0.5">{hoveredBone.latinName}</p>
+          <p className="text-xs font-semibold text-slate-100">
+            {hoveredBone.persianName}
+            {formatSideFa(hoveredBoneSide)}
+          </p>
+          <p className="font-latin text-[11px] text-amber-300 mt-0.5">
+            {hoveredBone.latinName}
+            {formatSideLatin(hoveredBoneSide)}
+          </p>
         </div>
       )}
 
@@ -479,10 +502,16 @@ export default function App() {
             transform: 'translate(-50%, calc(-100% - 14px))',
           }}
         >
-          <div className="px-3 py-2 rounded-xl bg-[#0F1724]/95 border border-teal-400/75 shadow-2xl text-center space-y-1.5 max-w-[260px]">
+          <div className="px-3 py-2 rounded-xl bg-[#0F1724]/95 border border-teal-400/75 shadow-2xl text-center space-y-1.5 max-w-[280px]">
             <div>
-              <p className="text-xs font-bold text-white truncate">{selectedBone.persianName}</p>
-              <p className="font-latin text-[11px] text-teal-300 truncate">{selectedBone.latinName}</p>
+              <p className="text-xs font-bold text-white truncate">
+                {selectedBone.persianName}
+                {formatSideFa(selectedBoneSide)}
+              </p>
+              <p className="font-latin text-[11px] text-teal-300 truncate">
+                {selectedBone.latinName}
+                {formatSideLatin(selectedBoneSide)}
+              </p>
             </div>
             {!presentationMode && (
               <div className="flex items-center justify-center gap-1 pt-1 border-t border-slate-800">
@@ -535,6 +564,7 @@ export default function App() {
           onClose={() => setActiveTab(null)}
           onSelectTab={setActiveTab}
           selectedBone={selectedBone}
+          selectedBoneSide={selectedBoneSide}
           onSelectBone={handleSelectBoneFromUI}
           onFocusSelectedBone={() => {
             if (selectedBoneId) sceneRef.current?.focusOnBone(selectedBoneId, 'current');

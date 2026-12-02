@@ -149,6 +149,378 @@ export const REGIONS: RegionMeta[] = [
   },
 ];
 
+const CERVICAL_ORDINAL_FA: Record<number, string> = {
+  3: 'سوم',
+  4: 'چهارم',
+  5: 'پنجم',
+  6: 'ششم',
+  7: 'هفتم (مهره برجسته)',
+};
+const ROMAN_NUMERALS: Record<number, string> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+  5: 'V',
+  6: 'VI',
+  7: 'VII',
+  8: 'VIII',
+  9: 'IX',
+  10: 'X',
+  11: 'XI',
+  12: 'XII',
+};
+const PERSIAN_ORDINAL: Record<number, string> = {
+  1: 'اول',
+  2: 'دوم',
+  3: 'سوم',
+  4: 'چهارم',
+  5: 'پنجم',
+  6: 'ششم',
+  7: 'هفتم',
+  8: 'هشتم',
+  9: 'نهم',
+  10: 'دهم',
+  11: 'یازدهم',
+  12: 'دوازدهم',
+};
+
+const CERVICAL_C3_C7_LIST: BoneInfo[] = [3, 4, 5, 6, 7].map((num) => {
+  const y = 1.40 + (7 - num) * 0.0155;
+  const isC7 = num === 7;
+  const isC6 = num === 6;
+  return {
+    id: `cervical_c${num}`,
+    persianName: isC7 ? 'مهره هفتم گردنی (مهره برجسته / C7)' : `مهره ${CERVICAL_ORDINAL_FA[num]} گردنی (C${num})`,
+    latinName: isC7
+      ? 'Vertebra prominens (Vertebra cervicalis VII)'
+      : `Vertebra cervicalis ${ROMAN_NUMERALS[num]} (C${num})`,
+    englishName: isC7 ? 'Vertebra prominens (C7)' : `Cervical vertebra C${num}`,
+    division: 'axial',
+    region: 'vertebral',
+    regionLabel: 'ستون فقرات',
+    boneType: 'نامنظم (Irregular)',
+    countInBody: 1,
+    description: isC7
+      ? 'انتهایی‌ترین مهره گردنی با زائده خاری بسیار بلند، غیرمنشعب و برجسته که در پایه پشت گردن به‌راحتی لمس می‌شود.'
+      : isC6
+      ? 'مهره ششم گردنی که دارای تکمه کاروتید (تکمه شاسینیاک) برجسته روی زائده عرضی است و در سطح غضروف کریکوئید قرار دارد.'
+      : `مهره ${CERVICAL_ORDINAL_FA[num]} گردنی با تنه بیضی کوچک، سوراخ‌های عرضی برای عبور شریان مهره‌ای و زائده خاری دوشاخه (Bifid).`,
+    landmarks: isC7
+      ? ['زائده خاری بلند و برجسته (غیرمنشعب)', 'مفصل با T1', 'لندمارک شمارش مهره‌ها']
+      : isC6
+      ? ['تکمه کاروتید (Chassaignac)', 'سوراخ عرضی', 'زائده خاری دوشاخه']
+      : ['سوراخ عرضی (Foramen transversarium)', 'زائده خاری دوشاخه', 'کانال مهره‌ای مثلثی'],
+    nursingNotes: isC7
+      ? 'زائده خاری C7 لندمارک مرجع پرستاران برای شمارش مهره‌های سینه‌ای، بررسی رادیوگرافی گردن و تنظیم کلار گردنی است.'
+      : isC6
+      ? 'سطح C6 هم‌تراز با محل ورود مری و نای (غضروف کریکوئید) است؛ مانور سلیک (فشار کریکوئید) هنگام لوله‌گذاری در این سطح اعمال می‌شود.'
+      : `آسیب نخاع در سطح C${num} (به‌ویژه C3–C5 که عصب فرنیک دیافراگم را می‌سازند) می‌تواند باعث اختلال یا فلج تنفسی شود؛ تثبیت گردن الزامی است.`,
+    focusTarget: [0, y, -0.025],
+    focusDistance: 0.34,
+  };
+});
+
+const THORACIC_T1_T12_LIST: BoneInfo[] = Array.from({ length: 12 }, (_, idx) => {
+  const num = idx + 1;
+  const worldY = 1.125 + (12 - num) * 0.023;
+  const isUpper = num <= 4;
+  const isMid = num >= 5 && num <= 8;
+  const ribNote =
+    num === 1
+      ? 'با کل سر دنده اول مفصل می‌شود.'
+      : num >= 10
+      ? 'دارای رویه مفصلی منفرد کامل برای دنده هم‌شماره و بدون رویه عرضی در T11-T12 است.'
+      : `با دنده‌های ${PERSIAN_ORDINAL[num]} و ${PERSIAN_ORDINAL[num + 1] ?? ''} مفصل می‌شود.`;
+  const clinicalMap: Record<number, string> = {
+    1: 'مرز فوقانی قفسه سینه و محل خروج شبکه بازویی و عروق ساب‌کلاوین.',
+    2: 'در قدام هم‌سطح بریدگی ژوگولار (فوق‌جناغی) است.',
+    4: 'سطح زاویه لوئیس (Sternal angle) و محل دوشاخه شدن نای (کارینا) در T4–T5.',
+    5: 'مرز بین مدیاستینوم فوقانی و تحتانی در سطح T4–T5.',
+    7: 'زاویه تحتانی استخوان کتف در پشت هم‌سطح زائده خاری T7 (مرجع توراکوسنتز) است.',
+    8: 'سطح عبور بزرگ‌سیاهرگ زیرین (IVC) از دیافراگم.',
+    10: 'سطح عبور مری از دیافراگم و هم‌سطح ناف (درماتوم T10).',
+    12: 'سطح عبور آئورت از دیافراگم و شایع‌ترین محل شکستگی‌های فشاری کمربند سینه‌ای-کمری (T12–L1).',
+  };
+  return {
+    id: `thoracic_t${num}`,
+    persianName: `مهره ${PERSIAN_ORDINAL[num]} سینه‌ای (T${num})`,
+    latinName: `Vertebra thoracica ${ROMAN_NUMERALS[num]} (T${num})`,
+    englishName: `Thoracic vertebra T${num}`,
+    division: 'axial',
+    region: 'vertebral',
+    regionLabel: 'ستون فقرات',
+    boneType: 'نامنظم (Irregular)',
+    countInBody: 1,
+    description: `مهره ${PERSIAN_ORDINAL[num]} بخش سینه‌ای با تنه قلبی‌شکل، کانال مهره‌ای گرد و زائده خاری ${
+      isMid ? 'بسیار مایل و رو به پایین' : isUpper ? 'متوسط' : 'کوتاه‌تر و شبیه مهره‌های کمری'
+    }. ${ribNote}`,
+    landmarks: [
+      `رویه‌های مفصلی دنده‌ای (Costal facets) برای دنده ${num}`,
+      isMid ? 'زائده خاری بلند و مایل به پایین' : 'زائده خاری و عرضی',
+      'پدیکول و تیغه مهره‌ای',
+    ],
+    nursingNotes:
+      clinicalMap[num] ??
+      `مهره‌های سینه‌ای در سالمندان مبتلا به پوکی استخوان مستعد شکستگی فشاری و کیفوز هستند که ظرفیت حیاتی ریه را کاهش می‌دهد.`,
+    focusTarget: [0, worldY, -0.055],
+    focusDistance: 0.38,
+  };
+});
+
+const LUMBAR_L1_L5_LIST: BoneInfo[] = [1, 2, 3, 4, 5].map((num) => {
+  const worldY = 0.955 + (5 - num) * 0.034;
+  const clinicalMap: Record<number, string> = {
+    1: 'مخروط انتهایی طناب نخاعی در بزرگسالان در سطح L1–L2 پایان می‌یابد؛ بنابراین LP هرگز بالای L2 انجام نمی‌شود.',
+    2: 'انتهای تحتانی طناب نخاعی (Conus medullaris) در این سطح است و پایین‌تر از آن رشته اسبی (Cauda equina) قرار دارد.',
+    3: 'فضای بین L3–L4 یکی از دو نقطه استاندارد پونکسیون کمری (LP) برای نمونه‌گیری مایع مغزی-نخاعی است.',
+    4: 'خط افقی بین دو ستیغ ایلیاک لگن (خط توفیه / Tuffier) دقیقاً از مهره L4 می‌گذرد و راهنمای اصلی LP و بی‌حسی نخاعی است.',
+    5: 'مهره پنجم کمری بزرگ‌ترین مهره متحرک بدن با تنه گوه‌ای‌شکل است؛ فضای L5–S1 شایع‌ترین محل فتق دیسک کمر (سیاتیک) است.',
+  };
+  return {
+    id: `lumbar_l${num}`,
+    persianName: `مهره ${PERSIAN_ORDINAL[num]} کمری (L${num})`,
+    latinName: `Vertebra lumbalis ${ROMAN_NUMERALS[num]} (L${num})`,
+    englishName: `Lumbar vertebra L${num}`,
+    division: 'axial',
+    region: 'vertebral',
+    regionLabel: 'ستون فقرات',
+    boneType: 'نامنظم (Irregular)',
+    countInBody: 1,
+    description: `مهره ${PERSIAN_ORDINAL[num]} ناحیه کمر با تنه بسیار ضخیم و لوبیایی‌شکل برای تحمل وزن بالاتنه و زائده خاری تبرشکل و افقی.`,
+    landmarks: ['تنه مهره‌ای عظیم لوبیایی', 'زائده خاری پهن و افقی', 'زوائد پستانی (Mamillary processes)'],
+    nursingNotes: clinicalMap[num],
+    focusTarget: [0, worldY, -0.035],
+    focusDistance: 0.36,
+  };
+});
+
+const RIBS_1_TO_12_LIST: BoneInfo[] = Array.from({ length: 12 }, (_, idx) => {
+  const num = idx + 1;
+  const isTrue = num <= 7;
+  const isFalse = num >= 8 && num <= 10;
+  const categoryLabel = isTrue ? 'حقیقی' : isFalse ? 'کاذب' : 'آزاد / شناور';
+  const yWorld = 1.36 - idx * 0.024;
+  const xSpan = 0.08 + Math.sin(((num - 1) / 11) * Math.PI * 0.88 + 0.35) * 0.08;
+
+  const specialDesc: Record<number, string> = {
+    1: 'کوتاه‌ترین، پهن‌ترین و خمیده‌ترین دنده بدن که سطح فوقانی-تحتانی پهن دارد و دارای تکمه اسکالن و شیارهای شریان و ورید ساب‌کلاوین است.',
+    2: 'دنده‌ای نازک‌تر و دو برابر بلندتر از دنده اول با زاویه مایل که محل اتصال عضله دندانه‌ای قدامی (Serratus anterior) است.',
+    10: 'آخرین دنده کاذب که معمولاً تنها یک رویه مفصلی روی سر خود دارد و به غضروف دنده بالایی می‌چسبد.',
+    11: 'نخستین دنده آزاد که فاقد گردن و تکمه بوده و انتهای قدامی آن آزادانه درون عضلات دیواره شکم پایان می‌یابد.',
+    12: 'کوتاه‌ترین دنده آزاد بدون زاویه، گردن، تکمه و ناودان دنده‌ای که در پشت به مهره T12 متصل می‌شود.',
+  };
+
+  const specialNursing: Record<number, string> = {
+    1: 'دنده اول زیر ترقوه پنهان است؛ شکستگی آن نشانگر ضربه بسیار شدید قفسه سینه و خطر آسیب شبکه بازویی و شریان ساب‌کلاوین است.',
+    2: 'دنده دوم دقیقاً در سطح زاویه جناغی (زاویه لوئیس) به جناغ می‌چسبد و مبدأ استاندارد شمارش فضاهای بین‌دنده‌ای برای نوار قلب (ECG) و سمع قلب است.',
+    4: 'فضای بین‌دنده‌ای چهارم (زیر دنده ۴) در خط میانی ترقوه محل قرارگیری الکترودهای V1-V2 و در خط زیربغلی قدامی محل تعبیه لوله سینه (Chest Tube) است.',
+    5: 'فضای پنجم بین‌دنده‌ای در خط میانی ترقوه چپ محل سمع صدای نوک قلب (دریچه میترال / PMI) و چست‌تیوب است.',
+    7: 'آخرین دنده حقیقی؛ زاویه تحتانی کتف هم‌سطح دنده هفتم قرار دارد و مرز پایینی ایمن برای توراکوسنتز محسوب می‌شود.',
+    8: 'دنده‌های ۸ تا ۱۰ محافظ کبد در سمت راست و طحال در سمت چپ هستند؛ شکستگی این دنده‌ها نیازمند پایش خونریزی داخلی شکمی است.',
+    9: 'مشارکت در تشکیل حاشیه دنده‌ای تحتانی؛ در معاینه شکم (علائم مرفی برای کیسه صفرا در سمت راست) زیر این حاشیه لمس می‌شود.',
+    10: 'لبه تحتانی قوس دنده‌ای را می‌سازد و همراه با دنده‌های ۸ و ۹ محافظ احشای فوقانی شکم است.',
+    11: 'محافظ بخش فوقانی کلیه‌ها در خلف؛ در ترومای پهلو باید وضعیت کلیه بررسی شود.',
+    12: 'زاویه دنده‌ای-مهره‌ای (CVA) دقیقاً زیر دنده دوازدهم محل دق برای بررسی حساسیت کلیه و عفونت پیلونفریت است.',
+  };
+
+  return {
+    id: `rib_${num}`,
+    persianName: `دنده ${PERSIAN_ORDINAL[num]} (${categoryLabel} - جفت)`,
+    latinName: `Costa ${ROMAN_NUMERALS[num]} (${isTrue ? 'Costa vera' : isFalse ? 'Costa spuria' : 'Costa fluctuans'})`,
+    englishName: `Rib ${num} (${isTrue ? 'True' : isFalse ? 'False' : 'Floating'} rib)`,
+    division: 'axial',
+    region: 'thoracic',
+    regionLabel: 'قفسه سینه',
+    boneType: 'پهن (Flat)',
+    countInBody: 2,
+    description:
+      specialDesc[num] ??
+      `دنده ${PERSIAN_ORDINAL[num]} قفسه سینه (${categoryLabel}) که در عقب با مهره سینه‌ای T${num} مفصل شده و ${
+        isTrue
+          ? 'توسط غضروف اختصاصی مستقیماً به استخوان جناغ متصل می‌شود.'
+          : 'غضروف آن به قوس دنده‌ای فوقانی متصل می‌شود.'
+      }`,
+    landmarks:
+      num >= 11
+        ? ['سر دنده منفرد', 'انتهای آزاد غضروفی', `اتصال خلفی به T${num}`]
+        : num === 1
+        ? ['تکمه اسکالن (Scalene tubercle)', 'شیار شریان و ورید ساب‌کلاوین', 'غضروف دنده‌ای اول']
+        : ['سر و گردن دنده', 'تکمه دنده و زاویه دنده‌ای', 'ناودان دنده‌ای (عروق و اعصاب بین‌دنده‌ای)'],
+    nursingNotes:
+      specialNursing[num] ??
+      `در شکستگی دنده‌های میانی قفسه سینه، کنترل درد جهت تنفس عمیق و پیشگیری از آتلکتازی ریه و پایش هموتوراکس/پنوموتوراکس ضروری است.`,
+    focusTarget: [xSpan, yWorld, 0.04],
+    focusDistance: 0.44,
+  };
+});
+
+const METACARPALS_1_TO_5: BoneInfo[] = [
+  {
+    id: 'metacarpal_1',
+    persianName: 'متاکارپ اول - انگشت شست (جفت)',
+    latinName: 'Os metacarpi I (Pollex)',
+    englishName: 'First metacarpal (Thumb)',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'کوتاه‌ترین و ضخیم‌ترین استخوان کف دست با مفصل زینی با تراپزیوم که حرکت اپوزیشن شست را ممکن می‌سازد.',
+    landmarks: ['قاعده زینی شکل', 'تنه پهن و کوتاه', 'سر متاکارپ ۱'],
+    nursingNotes: 'شکستگی قاعده متاکارپ اول (شکستگی بنت / Bennett) پایداری شست را در گرفتن اشیا مختل می‌کند.',
+    focusTarget: [0.325, 0.76, 0.025],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metacarpal_2',
+    persianName: 'متاکارپ دوم - انگشت اشاره (جفت)',
+    latinName: 'Os metacarpi II',
+    englishName: 'Second metacarpal (Index)',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'بلندترین استخوان کف دست که قاعدة شیاردار آن با استخوان‌های تراپزیوم، تراپزوئید و کاپیتیت قفل می‌شود.',
+    landmarks: ['قاعده دوشاخه', 'بلندترین تنه متاکارپ', 'سر مفصلی'],
+    nursingNotes: 'بین متاکارپ‌های دوم و سوم از وریدهای پشت دستی برای رگ‌گیری مطمئن بزرگسالان استفاده می‌شود.',
+    focusTarget: [0.315, 0.75, 0.02],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metacarpal_3',
+    persianName: 'متاکارپ سوم - انگشت میانی (جفت)',
+    latinName: 'Os metacarpi III',
+    englishName: 'Third metacarpal (Middle)',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'محور مرکزی استخوان‌های کف دست که در قاعده دارای زائده استایلوئید پشتی بوده و با استخوان کاپیتیت مفصل می‌شود.',
+    landmarks: ['زائده استایلوئید قاعده', 'تنه مستقیم مرکزی', 'سر مفصلی برجسته'],
+    nursingNotes: 'در خط وسط مچ دست در راستای متاکارپ سوم، فرورفتگی کاپیتیت برای بررسی التهاب مفصل مچ لمس می‌شود.',
+    focusTarget: [0.305, 0.75, 0.015],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metacarpal_4',
+    persianName: 'متاکارپ چهارم - انگشت حلقه (جفت)',
+    latinName: 'Os metacarpi IV',
+    englishName: 'Fourth metacarpal (Ring)',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'استخوان باریک‌تر کف دست در سمت انگشت حلقه که در عقب با کاپیتیت و هامیت مفصل می‌شود.',
+    landmarks: ['قاعده چهارضلعی', 'تنه باریک', 'سر مفصلی'],
+    nursingNotes: 'همراه با متاکارپ پنجم در آسیب‌های ضربه‌ای کنار دست و مشت‌بسته بررسی می‌شود.',
+    focusTarget: [0.295, 0.75, 0.01],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metacarpal_5',
+    persianName: 'متاکارپ پنجم - انگشت کوچک (جفت)',
+    latinName: 'Os metacarpi V',
+    englishName: 'Fifth metacarpal (Little finger)',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'میانی‌ترین (اولنار) استخوان کف دست که در قاعده با استخوان چنگکی هامیت مفصل می‌شود.',
+    landmarks: ['تکمه قاعده متاکارپ ۵', 'گردن متاکارپ ۵', 'سر مفصلی'],
+    nursingNotes: 'شکستگی گردن متاکارپ پنجم (شکستگی بوکسور / Boxer fracture) شایع‌ترین شکستگی کف دست است و با فرورفتگی بند انگشت پنجم تظاهر می‌یابد.',
+    focusTarget: [0.285, 0.75, 0.008],
+    focusDistance: 0.28,
+  },
+];
+
+const METATARSALS_1_TO_5: BoneInfo[] = [
+  {
+    id: 'metatarsal_1',
+    persianName: 'متاتارس اول - شست پا (جفت)',
+    latinName: 'Os metatarsi I',
+    englishName: 'First metatarsal',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'کوتاه‌ترین و ضخیم‌ترین استخوان کف پا که بخش اصلی وزن بدن را هنگام ایستادن و فاز فشار راه‌رفتن تحمل می‌کند.',
+    landmarks: ['سر پهن متاتارس ۱ (محل استخوان‌های کنجدی)', 'تنه ضخیم', 'قاعده لوبیایی'],
+    nursingNotes: 'سر متاتارس اول شایع‌ترین نقطه فشار و ایجاد زخم پای دیابتی (DFU) در بیماران با نوروپاتی است؛ نبض پشت پایی در کنار بیرونی آن لمس می‌شود.',
+    focusTarget: [0.09, 0.045, 0.135],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metatarsal_2',
+    persianName: 'متاتارس دوم پا (جفت)',
+    latinName: 'Os metatarsi II',
+    englishName: 'Second metatarsal',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'بلندترین استخوان کف پا که قاعده آن بین استخوان‌های میخی محکم قفل شده و محور ثبات مفصل لیسفرانک است.',
+    landmarks: ['قاعده قفل‌شده بین میخی‌ها', 'بلندترین تنه کف پا', 'سر متاتارس ۲'],
+    nursingNotes: 'شایع‌ترین محل شکستگی فشاری (شکستگی راهپیمایی / March fracture) و مرجع بررسی دررفتگی لیسفرانک است.',
+    focusTarget: [0.1, 0.045, 0.135],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metatarsal_3',
+    persianName: 'متاتارس سوم پا (جفت)',
+    latinName: 'Os metatarsi III',
+    englishName: 'Third metatarsal',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'استخوان میانی کف پا که در عقب با استخوان میخی خارجی مفصل شده و قوس عرضی پا را حفظ می‌کند.',
+    landmarks: ['قاعده مثلثی', 'تنه باریک', 'سر متاتارس ۳'],
+    nursingNotes: 'در معاینه نوروپاتی دیابتی از نظر تشکیل پینه (کالوس) در زیر سر متاتارس‌ها بررسی می‌شود.',
+    focusTarget: [0.11, 0.045, 0.135],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metatarsal_4',
+    persianName: 'متاتارس چهارم پا (جفت)',
+    latinName: 'Os metatarsi IV',
+    englishName: 'Fourth metatarsal',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'استخوان جانبی‌تر کف پا که در قاعده با استخوان مکعبی (کوبوئید) مفصل می‌شود.',
+    landmarks: ['وجه مفصلی کوبوئید', 'تنه متاتارس ۴', 'سر متاتارس ۴'],
+    nursingNotes: 'درد بین سر متاتارس‌های سوم و چهارم می‌تواند نشانگر نوروم مورتون (فشار عصبی) باشد.',
+    focusTarget: [0.12, 0.045, 0.135],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'metatarsal_5',
+    persianName: 'متاتارس پنجم - لبه خارجی پا (جفت)',
+    latinName: 'Os metatarsi V',
+    englishName: 'Fifth metatarsal',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 2,
+    description: 'خارجی‌ترین استخوان کف پا با برجستگی استخوانی مشخص (تکمه قاعده) در سمت بیرون پا.',
+    landmarks: ['تکمه قاعده متاتارس ۵ (Styloid process)', 'ناحیه شکستگی جونز', 'سر متاتارس ۵'],
+    nursingNotes: 'در پیچ‌خوردگی‌های مچ پا، لمس درد روی تکمه قاعده متاتارس پنجم بر اساس قوانین اتاوا نیاز به رادیوگرافی پا دارد (شکستگی جونز یا کندگی).',
+    focusTarget: [0.13, 0.045, 0.135],
+    focusDistance: 0.28,
+  },
+];
+
 export const BONES_CATALOG: BoneInfo[] = [
   // ======================== CRANIUM (8 bones) ========================
   {
@@ -162,11 +534,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     boneType: 'پهن (Flat)',
     countInBody: 1,
     description:
-      'استخوان پهن و منفرد در بخش قدامی جمجمه که پیشانی و سقف حفره چشم (اوربیت) را می‌سازد و حاوی سینوس‌های پیشانی است.',
-    landmarks: ['قوس ابرویی (Supraorbital margin)', 'سوراخ فوق‌حدقه‌ای', 'درز کرونال (Coronal suture)', 'سینوس پیشانی'],
+      'استخوان پهن و منفرد در بخش قدامی جمجمه که پیشانی، لبه فوقانی حفره چشم و بخش جلویی سقف جمجمه را می‌سازد و حاوی سینوس‌های پیشانی است.',
+    landmarks: ['قوس ابرویی (Supraorbital margin)', 'گلابل (Glabella)', 'درز کرونال', 'سینوس پیشانی'],
     nursingNotes:
       'در ترومای سر، بررسی هماتوم یا شکستگی فرورفته پیشانی و علائم آسیب لوب فرونتال مغز و نشت مایع مغزی-نخاعی (CSF) اهمیت حیاتی دارد.',
-    focusTarget: [0, 1.66, 0.06],
+    focusTarget: [0, 1.65, 0.06],
     focusDistance: 0.42,
   },
   {
@@ -180,11 +552,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     boneType: 'پهن (Flat)',
     countInBody: 2,
     description:
-      'دو استخوان پهن و چهارگوش که بخش اعظم سقف و دیواره‌های جانبی کاسه سر را تشکیل داده و در خط وسط با درز ساجیتال به هم می‌رسند.',
+      'دو استخوان پهن و چهارگوش که سقف و دیواره‌های فوقانی-جانبی کاسه سر را تشکیل داده و در خط وسط با درز ساجیتال به هم می‌رسند.',
     landmarks: ['درز ساجیتال (Sagittal suture)', 'درز کرونال', 'درز لامبدوئید', 'برجستگی آهیانه‌ای'],
     nursingNotes:
       'در نوزادان، لمس ملاج قدامی (بین پیشانی و آهیانه) برای ارزیابی هیدراتاسیون (فرورفتگی) یا افزایش فشار داخل جمجمه (برجستگی) کاربرد بالینی روزمره دارد.',
-    focusTarget: [0.05, 1.68, -0.01],
+    focusTarget: [0.055, 1.67, -0.015],
     focusDistance: 0.44,
   },
   {
@@ -198,11 +570,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
     description:
-      'استخوانی پیچیده در طرفین و قاعده جمجمه که ساختارهای شنوایی و تعادلی گوش داخلی، مجرای گوش و مفصل فکی-گیجگاهی (TMJ) را در بر می‌گیرد.',
-    landmarks: ['زائده ماستوئید (Mastoid process)', 'مجرای گوش خارجی', 'قوس زایگوماتیک', 'حفره مندیبولار (TMJ)'],
+      'استخوانی پیچیده در طرفین و قاعده جمجمه که ساختارهای شنوایی و تعادلی گوش داخلی، مجرای گوش، زائده ماستوئید و مفصل فکی-گیجگاهی (TMJ) را در بر می‌گیرد.',
+    landmarks: ['زائده ماستوئید (Mastoid process)', 'مجرای گوش خارجی', 'قوس زایگوماتیک', 'زائده نیزه‌ای'],
     nursingNotes:
       'کبودی پشت گوش روی زائده ماستوئید (نشانه بتل / Battle sign) یکی از علائم کلیدی شکستگی قاعده جمجمه در تریاژ و مراقبت‌های ویژه است.',
-    focusTarget: [0.075, 1.59, -0.01],
+    focusTarget: [0.072, 1.58, -0.01],
     focusDistance: 0.38,
   },
   {
@@ -216,11 +588,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     boneType: 'پهن (Flat)',
     countInBody: 1,
     description:
-      'استخوان ذوزنقه‌ای در بخش خلفی و تحتانی جمجمه که سوراخ بزرگ (Foramen magnum) برای عبور ساقه مغز و نخاع در آن قرار دارد.',
+      'استخوان ذوزنقه‌ای در بخش خلفی و تحتانی جمجمه که سوراخ بزرگ (Foramen magnum) برای عبور ساقه مغز و نخاع و کندیل‌های پس‌سری در آن قرار دارد.',
     landmarks: ['سوراخ بزرگ (Foramen magnum)', 'برجستگی پس‌سری خارجی (Inion)', 'کندیل‌های پس‌سری (مفصل با C1)'],
     nursingNotes:
       'محل استراحت سر در بیماران بی‌حرکت است؛ در بیماران بستری طولانی در ICU بررسی منظم پوست ناحیه اکسیپیتال برای پیشگیری از زخم فشاری ضروری است.',
-    focusTarget: [0, 1.6, -0.08],
+    focusTarget: [0, 1.59, -0.085],
     focusDistance: 0.44,
   },
   {
@@ -235,11 +607,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     countInBody: 1,
     description:
       'استخوان کلیدی قاعده جمجمه با شکل پروانه‌ای که با تمام استخوان‌های کاسه سر مفصل می‌شود و زین ترکی (محل غده هیپوفیز) را در خود جای داده است.',
-    landmarks: ['زین ترکی (Sella turcica)', 'بال بزرگ و کوچک', 'زوائد پتریگوئید', 'کانال اپتیک'],
+    landmarks: ['زین ترکی (Sella turcica)', 'بال بزرگ (پتریون)', 'بال کوچک', 'زوائد پتریگوئید'],
     nursingNotes:
       'بسیاری از جراحی‌های تومور هیپوفیز از طریق سینوس اسفنوئید (Transsphenoidal) انجام می‌شوند؛ پرستاران پس از عمل باید نشت CSF از بینی و دیابت بی‌مزه را پایش کنند.',
-    focusTarget: [0.055, 1.60, 0.035],
-    focusDistance: 0.36,
+    focusTarget: [0.052, 1.59, 0.032],
+    focusDistance: 0.35,
   },
   {
     id: 'ethmoid',
@@ -256,8 +628,8 @@ export const BONES_CATALOG: BoneInfo[] = [
     landmarks: ['صفحه غربالی (Cribriform plate)', 'زائده تاج خروسی (Crista galli)', 'تیغه عمودی'],
     nursingNotes:
       'در بیماران مشکوک به شکستگی قاعده جمجمه و صفحه غربالی اتموئید، جاگذاری لوله بینی-معده‌ای (NG Tube) ممنوع است زیرا خطر ورود لوله به فضای داخل جمجمه وجود دارد.',
-    focusTarget: [0, 1.59, 0.075],
-    focusDistance: 0.34,
+    focusTarget: [0, 1.585, 0.068],
+    focusDistance: 0.32,
   },
 
   // ======================== FACIAL BONES (14 bones) ========================
@@ -271,13 +643,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'پهن (Flat)',
     countInBody: 2,
-    description:
-      'دو استخوان کوچک و مستطیلی که پل استخوانی قسمت فوقانی بینی را تشکیل می‌دهند و در پایین به غضروف بینی متصل می‌شوند.',
+    description: 'دو استخوان کوچک و مستطیلی که پل استخوانی قسمت فوقانی بینی را تشکیل می‌دهند و در پایین به غضروف بینی متصل می‌شوند.',
     landmarks: ['پل بینی', 'درز بین‌بینی', 'نازیون (Nasion)'],
-    nursingNotes:
-      'شایع‌ترین استخوان دچار شکستگی در تروماهای صورت است. در مراقبت پرستاری کنترل خونریزی (اپیستاکسی)، هماتوم سپتوم و باز بودن راه هوایی اولویت دارد.',
-    focusTarget: [0, 1.59, 0.095],
-    focusDistance: 0.32,
+    nursingNotes: 'شایع‌ترین استخوان دچار شکستگی در تروماهای صورت است. کنترل خونریزی، هماتوم سپتوم و باز بودن راه هوایی اولویت دارد.',
+    focusTarget: [0, 1.59, 0.098],
+    focusDistance: 0.3,
   },
   {
     id: 'maxilla',
@@ -289,12 +659,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'دو استخوان جفت که فک بالا، سقف دهان (کام سخت)، کف حفره چشم و دیواره‌های جانبی حفره بینی را تشکیل می‌دهند و دندان‌های بالا را نگه می‌دارند.',
+    description: 'دو استخوان جفت که فک بالا، سقف دهان (کام سخت)، کف حفره چشم و دیواره‌های جانبی حفره بینی را تشکیل می‌دهند و دندان‌های بالا را نگه می‌دارند.',
     landmarks: ['قوس آلوئولار بالایی', 'سینوس ماگزیلاری', 'سوراخ اینفرااوربیتال', 'زائده کامی'],
-    nursingNotes:
-      'شکستگی‌های لوفور (Le Fort) در ماگزیلا می‌تواند با انسداد راه هوایی و خونریزی شدید همراه باشد؛ بررسی تقارن صورت و جفت شدن دندان‌ها مهم است.',
-    focusTarget: [0, 1.545, 0.088],
+    nursingNotes: 'شکستگی‌های لوفور (Le Fort) در ماگزیلا می‌تواند با انسداد راه هوایی و خونریزی شدید همراه باشد؛ بررسی تقارن صورت و جفت شدن دندان‌ها مهم است.',
+    focusTarget: [0, 1.545, 0.09],
     focusDistance: 0.34,
   },
   {
@@ -307,12 +675,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'دو استخوان برجسته در طرفین صورت که برجستگی گونه و دیواره جانبی-تحتانی حفره چشم را می‌سازند.',
+    description: 'دو استخوان برجسته در طرفین صورت که برجستگی گونه و دیواره جانبی-تحتانی حفره چشم را می‌سازند.',
     landmarks: ['قوس گونه‌ای (Zygomatic arch)', 'زائده فرونتال', 'زائده تمپورال'],
-    nursingNotes:
-      'در ضربات مستقیم صورت، شکستگی سه‌پایه‌ای زایگوماتیک می‌تواند باعث دوبینی، بی‌حسی گونه (عصب اینفرااوربیتال) و محدودیت باز شدن دهان شود.',
-    focusTarget: [0.055, 1.56, 0.075],
+    nursingNotes: 'در ضربات مستقیم صورت، شکستگی سه‌پایه‌ای زایگوماتیک می‌تواند باعث دوبینی، بی‌حسی گونه و محدودیت باز شدن دهان شود.',
+    focusTarget: [0.052, 1.56, 0.078],
     focusDistance: 0.34,
   },
   {
@@ -325,11 +691,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'بزرگ‌ترین، محکم‌ترین و تنها استخوان متحرک صورت که از طریق مفصل فکی-گیجگاهی (TMJ) حرکت جویدن و تکلم را ممکن می‌سازد.',
+    description: 'بزرگ‌ترین، محکم‌ترین و تنها استخوان متحرک صورت که از طریق مفصل فکی-گیجگاهی (TMJ) حرکت جویدن و تکلم را ممکن می‌سازد.',
     landmarks: ['تنه و زاویه فک (Angle)', 'شاخه صعودی (Ramus)', 'زائده کندیلار و کورونوئید', 'سوراخ چانه‌ای'],
-    nursingNotes:
-      'در مانور باز کردن راه هوایی بیماران مشکوک به آسیب گردنی (مانور Jaw Thrust)، زاویه فک تحتانی به سمت جلو رانده می‌شود تا زبان از راه هوایی دور شود.',
+    nursingNotes: 'در مانور باز کردن راه هوایی بیماران مشکوک به آسیب گردنی (مانور Jaw Thrust)، زاویه فک تحتانی به سمت جلو رانده می‌شود تا زبان از راه هوایی دور شود.',
     focusTarget: [0, 1.49, 0.075],
     focusDistance: 0.36,
   },
@@ -343,13 +707,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'کوچک‌ترین و ظریف‌ترین استخوان‌های صورت که در بخش قدامی-میانی دیواره حدقه چشم قرار داشته و مجرای اشکی-بینی از آن عبور می‌کند.',
+    description: 'کوچک‌ترین و ظریف‌ترین استخوان‌های صورت در بخش قدامی-میانی دیواره حدقه چشم که مجرای اشکی-بینی از آن عبور می‌کند.',
     landmarks: ['ناودان اشکی (Lacrimal groove)', 'ستیغ اشکی خلفی'],
-    nursingNotes:
-      'مجرای نازولاکریمال روی این استخوان قرار دارد؛ هنگام تجویز قطره‌های چشمی سیستمیک (مثل بتابلوکرها)، فشار ملایم به گوشه داخلی چشم (Punctal occlusion) جذب سیستمیک را کاهش می‌دهد.',
-    focusTarget: [0.025, 1.585, 0.082],
-    focusDistance: 0.3,
+    nursingNotes: 'هنگام تجویز قطره‌های چشمی، فشار ملایم روی گوشه داخلی چشم (روی ناودان اشکی) جذب سیستمیک دارو را کاهش می‌دهد.',
+    focusTarget: [0.018, 1.582, 0.08],
+    focusDistance: 0.28,
   },
   {
     id: 'palatine',
@@ -361,13 +723,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'دو استخوان L-شکل در عمق صورت که یک‌سوم خلفی کام سخت، دیواره جانبی حفره بینی و بخش کوچکی از کف اوربیت را می‌سازند.',
+    description: 'دو استخوان L-شکل در عمق صورت که یک‌سوم خلفی کام سخت، دیواره جانبی حفره بینی و بخش کوچکی از کف اوربیت را می‌سازند.',
     landmarks: ['صفحه افقی (کام سخت خلفی)', 'صفحه عمودی', 'سوراخ کامی بزرگ'],
-    nursingNotes:
-      'عدم جوش‌خوردگی صفحات افقی کام در دوره جنینی منجر به شکاف کام (Cleft palate) می‌شود که نیاز به تکنیک‌های ویژه تغذیه نوزاد و ترمیم جراحی دارد.',
-    focusTarget: [0.015, 1.54, 0.055],
-    focusDistance: 0.32,
+    nursingNotes: 'عدم جوش‌خوردگی صفحات افقی کام در دوره جنینی منجر به شکاف کام (Cleft palate) می‌شود که نیاز به تغذیه ویژه و ترمیم جراحی دارد.',
+    focusTarget: [0.012, 1.54, 0.044],
+    focusDistance: 0.3,
   },
   {
     id: 'inferior_nasal_concha',
@@ -379,13 +739,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'دو استخوان طوماری‌شکل در دیواره جانبی حفره بینی که جریان هوای تنفسی را چرخانده، گرم و مرطوب می‌کنند.',
+    description: 'دو استخوان طوماری‌شکل در دیواره جانبی حفره بینی که جریان هوای تنفسی را چرخانده، گرم و مرطوب می‌کنند.',
     landmarks: ['مئاتوس تحتانی بینی', 'زائده اشکی و اتموئیدال'],
-    nursingNotes:
-      'هنگام ساکشن نازوتراکئال یا جاگذاری ایروی بینی (NPA)، هدایت لوله در امتداد کف حفره بینی و زیر شاخک تحتانی از خونریزی مخاطی جلوگیری می‌کند.',
-    focusTarget: [0.014, 1.56, 0.082],
-    focusDistance: 0.3,
+    nursingNotes: 'هنگام ساکشن نازوتراکئال یا جاگذاری ایروی بینی (NPA)، هدایت لوله در امتداد کف حفره بینی و زیر شاخک تحتانی از خونریزی مخاطی جلوگیری می‌کند.',
+    focusTarget: [0.008, 1.56, 0.08],
+    focusDistance: 0.28,
   },
   {
     id: 'vomer',
@@ -397,13 +755,11 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'صورت',
     boneType: 'پهن (Flat)',
     countInBody: 1,
-    description:
-      'استخوانی تیغه‌مانند و منفرد در خط وسط بینی که بخش تحتانی-خلفی سپتوم استخوانی بینی را تشکیل می‌دهد.',
+    description: 'استخوانی تیغه‌مانند و منفرد در خط وسط بینی که بخش تحتانی-خلفی سپتوم استخوانی بینی را تشکیل می‌دهد.',
     landmarks: ['بال‌های وومر', 'لبه خلفی آزاد (کوآنا)'],
-    nursingNotes:
-      'انحراف تیغه بینی (سپتوم) یکی از علل شایع انسداد یک‌طرفه بینی است که قبل از جاگذاری لوله بینی-معده‌ای باید از نظر باز بودن سوراخ‌های بینی بررسی شود.',
-    focusTarget: [0, 1.565, 0.085],
-    focusDistance: 0.3,
+    nursingNotes: 'انحراف تیغه بینی یکی از علل شایع انسداد یک‌طرفه بینی است که قبل از جاگذاری لوله بینی-معده‌ای باید بررسی شود.',
+    focusTarget: [0, 1.56, 0.08],
+    focusDistance: 0.28,
   },
 
   // ======================== HYOID & AUDITORY OSSICLES (7 bones) ========================
@@ -417,37 +773,65 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'گردن و گوش',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'تنها استخوان بدن که با هیچ استخوان دیگری مفصل نمی‌شود؛ در قدام گردن و بالای حنجره قرار دارد و تکیه‌گاه عضلات زبان و بلع است.',
+    description: 'تنها استخوان بدن که با هیچ استخوان دیگری مفصل نمی‌شود؛ در قدام گردن و بالای حنجره قرار دارد و تکیه‌گاه عضلات زبان و بلع است.',
     landmarks: ['تنه (Body)', 'شاخ‌های بزرگ (Greater horns)', 'شاخ‌های کوچک'],
-    nursingNotes:
-      'در سطح مهره C3 لمس می‌شود و مرجع مهمی در معاینه گردن و ارزیابی دیسفاژی (اختلال بلع) و تروماهای فشاری گردن محسوب می‌شود.',
-    focusTarget: [0, 1.445, 0.045],
+    nursingNotes: 'در سطح مهره C3 لمس می‌شود و مرجع مهمی در معاینه گردن و ارزیابی دیسفاژی (اختلال بلع) و تروماهای فشاری گردن محسوب می‌شود.',
+    focusTarget: [0, 1.445, 0.048],
     focusDistance: 0.34,
   },
   {
-    id: 'auditory_ossicles',
-    persianName: 'استخوانچه‌های گوش میانی (چکشی، سندانی، رکابی)',
-    latinName: 'Ossicula auditus (Malleus, Incus, Stapes)',
-    englishName: 'Auditory ossicles (Malleus, Incus, Stapes)',
+    id: 'ossicle_malleus',
+    persianName: 'استخوانچه چکشی گوش میانی (جفت)',
+    latinName: 'Malleus (Ossicula auditus)',
+    englishName: 'Malleus (Hammer)',
     division: 'axial',
     region: 'hyoid_ear',
     regionLabel: 'گردن و گوش',
     boneType: 'نامنظم (Irregular)',
-    countInBody: 6,
-    description:
-      'سه جفت کوچک‌ترین استخوان‌های بدن انسان درون حفره گوش میانی (در دو طرف) که ارتعاشات پرده صماخ را تقویت کرده و به گوش داخلی منتقل می‌کنند.',
-    landmarks: ['چکشی (Malleus - 2 عدد)', 'سندانی (Incus - 2 عدد)', 'رکابی (Stapes - 2 عدد، کوچک‌ترین استخوان بدن)'],
-    nursingNotes:
-      'چسبندگی استخوانچه رکابی (اتوسکلروز) یا عفونت مکرر گوش میانی (اوتیت مدیا) سبب افت شنوایی انتقالی می‌شود؛ آزمون‌های رینه و وبر برای بررسی آن به کار می‌روند.',
-    focusTarget: [0.068, 1.585, -0.005],
-    focusDistance: 0.3,
+    countInBody: 2,
+    description: 'بزرگ‌ترین استخوانچه گوش میانی در داخل استخوان گیجگاهی که دسته آن به پرده صماخ چسبیده و ارتعاشات صوتی را به سندانی منتقل می‌کند.',
+    landmarks: ['سر چکشی (Head)', 'دسته چکشی (Manubrium)', 'زائده جانبی'],
+    nursingNotes: 'در اتوسکوپی گوش، دسته استخوانچه چکشی از روی پرده صماخ دیده می‌شود؛ کشیدگی یا قرمزی اطراف آن نشانه عفونت گوش میانی (اوتیت مدیا) است.',
+    focusTarget: [0.056, 1.58, -0.008],
+    focusDistance: 0.22,
+  },
+  {
+    id: 'ossicle_incus',
+    persianName: 'استخوانچه سندانی گوش میانی (جفت)',
+    latinName: 'Incus (Ossicula auditus)',
+    englishName: 'Incus (Anvil)',
+    division: 'axial',
+    region: 'hyoid_ear',
+    regionLabel: 'گردن و گوش',
+    boneType: 'نامنظم (Irregular)',
+    countInBody: 2,
+    description: 'استخوانچه میانی زنجیره شنوایی درون حفره صماخ که بین چکشی و رکابی پل می‌زند.',
+    landmarks: ['تنه سندانی', 'شاخ کوتاه', 'شاخ بلند (مفصل با رکابی)'],
+    nursingNotes: 'ترومای شدید سر یا عفونت مزمن گوش می‌تواند باعث دررفتگی مفصل سندانی-رکابی و کاهش شنوایی انتقالی شود.',
+    focusTarget: [0.052, 1.58, -0.009],
+    focusDistance: 0.22,
+  },
+  {
+    id: 'ossicle_stapes',
+    persianName: 'استخوانچه رکابی گوش میانی (جفت)',
+    latinName: 'Stapes (Ossicula auditus)',
+    englishName: 'Stapes (Stirrup)',
+    division: 'axial',
+    region: 'hyoid_ear',
+    regionLabel: 'گردن و گوش',
+    boneType: 'نامنظم (Irregular)',
+    countInBody: 2,
+    description: 'کوچک‌ترین و سبک‌ترین استخوان بدن انسان (حدود ۳ میلی‌متر) به شکل رکاب که صفحه پایه‌ای آن ارتعاشات صوت را به دریچه بیضی گوش داخلی منتقل می‌کند.',
+    landmarks: ['سر رکابی', 'قوس‌های قدامی و خلفی', 'صفحه پایه‌ای (Footplate)'],
+    nursingNotes: 'سخت‌شدگی یا چسبندگی استخوانچه رکابی (بیماری اتوسکلروز) سبب افت شنوایی تدریجی انتقالی می‌شود و با جراحی استاپدکتومی درمان می‌گردد.',
+    focusTarget: [0.049, 1.58, -0.008],
+    focusDistance: 0.22,
   },
 
-  // ======================== VERTEBRAL COLUMN (26 bones) ========================
+  // ======================== VERTEBRAL COLUMN (26 bones individually named) ========================
   {
     id: 'cervical_c1',
-    persianName: 'مهره اول گردنی (اطلس)',
+    persianName: 'مهره اول گردنی (اطلس / C1)',
     latinName: 'Atlas (Vertebra cervicalis I)',
     englishName: 'Atlas (C1)',
     division: 'axial',
@@ -455,17 +839,15 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'ستون فقرات',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'مهره حلقوی‌شکل اول گردن که فاقد تنه و زائده خاری است و وزن جمجمه را تحمل کرده و حرکت «بله» (خم و راست شدن سر) را ایجاد می‌کند.',
-    landmarks: ['توده‌های جانبی', 'قوس قدامی و خلفی', 'سوراخ عرضی (عبور شریان مهره‌ای)'],
-    nursingNotes:
-      'در آسیب‌های گردنی، بی‌حرکت‌سازی فوری با کلار گردنی (Cervical collar) قبل از هرگونه جابه‌جایی بیمار برای پیشگیری از آسیب طناب نخاعی در سطح C1-C2 الزامی است.',
-    focusTarget: [0, 1.485, -0.025],
-    focusDistance: 0.38,
+    description: 'مهره حلقوی‌شکل اول گردن که فاقد تنه و زائده خاری است و وزن جمجمه را تحمل کرده و حرکت «بله» (خم و راست شدن سر) را ایجاد می‌کند.',
+    landmarks: ['توده‌های جانبی', 'قوس قدامی و خلفی', 'سوراخ عرضی'],
+    nursingNotes: 'در آسیب‌های گردنی، بی‌حرکت‌سازی فوری با کلار گردنی برای پیشگیری از آسیب طناب نخاعی در سطح C1-C2 الزامی است.',
+    focusTarget: [0, 1.49, -0.025],
+    focusDistance: 0.34,
   },
   {
     id: 'cervical_c2',
-    persianName: 'مهره دوم گردنی (آکسیس / محور)',
+    persianName: 'مهره دوم گردنی (آکسیس / C2)',
     latinName: 'Axis (Vertebra cervicalis II)',
     englishName: 'Axis (C2)',
     division: 'axial',
@@ -473,68 +855,15 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'ستون فقرات',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'دومین مهره گردنی که دارای زائده دندانی (Dens / Odontoid process) است و با اطلس مفصل شده و چرخش سر به طرفین («نه» گفتن) را ممکن می‌سازد.',
+    description: 'دومین مهره گردنی با زائده دندانی (Dens) که با اطلس مفصل شده و چرخش سر به طرفین («نه» گفتن) را ممکن می‌سازد.',
     landmarks: ['زائده دندانی (Dens)', 'تنه مهره', 'زائده خاری دوشاخه'],
-    nursingNotes:
-      'شکستگی زائده دندانی C2 در تصادفات و سقوط سالمندان بسیار خطرناک است و می‌تواند مستقیماً باعث فلج تنفسی و آسیب بصل‌النخاع شود.',
-    focusTarget: [0, 1.462, -0.025],
-    focusDistance: 0.38,
+    nursingNotes: 'شکستگی زائده دندانی C2 در تصادفات و سقوط سالمندان بسیار خطرناک است و می‌تواند باعث فلج تنفسی و آسیب بصل‌النخاع شود.',
+    focusTarget: [0, 1.47, -0.025],
+    focusDistance: 0.34,
   },
-  {
-    id: 'cervical_c3_c7',
-    persianName: 'مهره‌های گردنی (C3 تا C7)',
-    latinName: 'Vertebrae cervicales (C3–C7)',
-    englishName: 'Cervical vertebrae (C3–C7)',
-    division: 'axial',
-    region: 'vertebral',
-    regionLabel: 'ستون فقرات',
-    boneType: 'نامنظم (Irregular)',
-    countInBody: 5,
-    description:
-      'پنج مهره میانی و تحتانی گردن با تنه کوچک، سوراخ‌های عرضی برای شریان مهره‌ای و زائده خاری برجسته در C7 (مهره برجسته).',
-    landmarks: ['مهره برجسته C7 (Vertebra prominens)', 'سوراخ عرضی', 'کانال مهره‌ای مثلثی'],
-    nursingNotes:
-      'زائده خاری C7 برجسته‌ترین نقطه پشت گردن است و به عنوان لندمارک استاندارد برای شمارش مهره‌های سینه‌ای و جای‌گذاری الکترودها و معاینه نخاعی استفاده می‌شود.',
-    focusTarget: [0, 1.40, -0.03],
-    focusDistance: 0.44,
-  },
-  {
-    id: 'thoracic_vertebrae',
-    persianName: 'مهره‌های سینه‌ای (T1 تا T12)',
-    latinName: 'Vertebrae thoracicae (T1–T12)',
-    englishName: 'Thoracic vertebrae (T1–T12)',
-    division: 'axial',
-    region: 'vertebral',
-    regionLabel: 'ستون فقرات',
-    boneType: 'نامنظم (Irregular)',
-    countInBody: 12,
-    description:
-      'دوازده مهره بخش میانی ستون فقرات با تنه قلبی‌شکل، زوائد خاری کشیده و مایل به پایین، و رویه‌های مفصلی برای اتصال به دنده‌ها.',
-    landmarks: ['رویه‌های مفصلی دنده‌ای (Costal facets)', 'زائده خاری مایل', 'زوائد عرضی'],
-    nursingNotes:
-      'انحنای بیش از حد قوز پشت (کیفوز) در سالمندان اغلب ناشی از شکستگی‌های فشاری استئوپروتیک مهره‌های سینه‌ای است که ظرفیت تنفسی را کاهش می‌دهد.',
-    focusTarget: [0, 1.22, -0.055],
-    focusDistance: 0.65,
-  },
-  {
-    id: 'lumbar_vertebrae',
-    persianName: 'مهره‌های کمری (L1 تا L5)',
-    latinName: 'Vertebrae lumbales (L1–L5)',
-    englishName: 'Lumbar vertebrae (L1–L5)',
-    division: 'axial',
-    region: 'vertebral',
-    regionLabel: 'ستون فقرات',
-    boneType: 'نامنظم (Irregular)',
-    countInBody: 5,
-    description:
-      'پنج مهره حجیم و تنومند در پایین کمر که بیشترین وزن بالاتنه را تحمل می‌کنند و زوائد خاری ضخیم و افقی دارند.',
-    landmarks: ['تنه مهره‌ای بزرگ لوبیایی', 'زوائد پستانی و عرضی', 'فضای بین‌مهره‌ای L3-L4 و L4-L5'],
-    nursingNotes:
-      'پونکسیون کمری (LP / مایع نخاعی) و بی‌حسی نخاعی معمولاً در فضای L3-L4 یا L4-L5 (در امتداد خط بین ستیغ‌های ایلیاک) انجام می‌شود تا به مخروط انتهایی نخاع (L1-L2) آسیب نرسد.',
-    focusTarget: [0, 0.99, -0.035],
-    focusDistance: 0.52,
-  },
+  ...CERVICAL_C3_C7_LIST,
+  ...THORACIC_T1_T12_LIST,
+  ...LUMBAR_L1_L5_LIST,
   {
     id: 'sacrum',
     persianName: 'استخوان خاجی (ساکروم)',
@@ -545,11 +874,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'ستون فقرات',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'استخوان مثلثی‌شکل و خمیده که از جوش خوردن ۵ مهره ساکرال (S1–S5) ایجاد شده و ستون فقرات را به کمربند لگنی متصل می‌کند.',
-    landmarks: ['دماغه ساکروم (Promontory)', 'سوراخ‌های ساکرال قدامی و خلفی', 'سطح گوشی‌شکل (مفصل ساکروایلیاک)'],
-    nursingNotes:
-      'ناحیه ساکروم شایع‌ترین محل بروز زخم فشاری (Pressure Injury) در بیماران بستری در وضعیت خوابیده به پشت (Supine) است؛ تغییر پوزیشن هر ۲ ساعت ضروری است.',
+    description: 'استخوان مثلثی‌شکل و خمیده که از جوش خوردن ۵ مهره ساکرال (S1–S5) ایجاد شده و ستون فقرات را به کمربند لگنی متصل می‌کند.',
+    landmarks: ['دماغه ساکروم (Promontory)', 'سوراخ‌های ساکرال قدامی و خلفی', 'سطح گوشی‌شکل'],
+    nursingNotes: 'ناحیه ساکروم شایع‌ترین محل بروز زخم فشاری (Pressure Injury) در بیماران بستری در وضعیت خوابیده به پشت است؛ تغییر پوزیشن هر ۲ ساعت ضروری است.',
     focusTarget: [0, 0.87, -0.055],
     focusDistance: 0.44,
   },
@@ -563,16 +890,14 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'ستون فقرات',
     boneType: 'نامنظم (Irregular)',
     countInBody: 1,
-    description:
-      'انتهایی‌ترین بخش ستون فقرات که از اتصال ۳ تا ۵ مهره ابتدایی کوچک تشکیل شده و محل چسبندگی عضلات و رباط‌های کف لگن است.',
-    landmarks: ['شاخ‌های دنبالچه‌ای (Coccygeal cornua)', 'رأس دنبالچه'],
-    nursingNotes:
-      'زمین‌خوردن روی نشیمنگاه می‌تواند باعث کبودی یا شکستگی دنبالچه (کوکسیدینیا) شود؛ استفاده از بالشتک دونات‌شکل هنگام نشستن درد را کاهش می‌دهد.',
+    description: 'انتهایی‌ترین بخش ستون فقرات که از اتصال ۳ تا ۵ مهره ابتدایی کوچک تشکیل شده و محل چسبندگی عضلات و رباط‌های کف لگن است.',
+    landmarks: ['شاخ‌های دنبالچه‌ای', 'رأس دنبالچه'],
+    nursingNotes: 'زمین‌خوردن روی نشیمنگاه می‌تواند باعث کبودی یا شکستگی دنبالچه شود؛ استفاده از بالشتک حلقه‌ای هنگام نشستن درد را کاهش می‌دهد.',
     focusTarget: [0, 0.785, -0.06],
     focusDistance: 0.34,
   },
 
-  // ======================== THORACIC CAGE (25 bones) ========================
+  // ======================== THORACIC CAGE (25 bones: Sternum + Ribs 1..12) ========================
   {
     id: 'sternum',
     persianName: 'استخوان جناغ سینه',
@@ -583,70 +908,15 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'قفسه سینه',
     boneType: 'پهن (Flat)',
     countInBody: 1,
-    description:
-      'استخوان خنجری‌شکل و پهن در خط وسط قدام قفسه سینه شامل سه بخش دستگیره (Manubrium)، تنه (Body) و زائده خنجری (Xiphoid process).',
-    landmarks: ['بریدگی ژوگولار (Suprasternal notch)', 'زاویه لوئیس (Sternal angle - دنده ۲)', 'زائده خنجری (Xiphoid)'],
-    nursingNotes:
-      'نیمه تحتانی تنه جناغ محل قرارگیری دست برای ماساژ قلبی (CPR) است؛ پرهیز از فشار روی زائده خنجری برای جلوگیری از پارگی کبد حیاتی است. همچنین محل نمونه‌گیری مغز استخوان و برش جراحی قلب باز است.',
+    description: 'استخوان خنجری‌شکل و پهن در خط وسط قدام قفسه سینه شامل دستگیره (Manubrium)، تنه (Body) و زائده خنجری (Xiphoid process).',
+    landmarks: ['بریدگی ژوگولار', 'زاویه لوئیس (Sternal angle - دنده ۲)', 'زائده خنجری (Xiphoid)'],
+    nursingNotes: 'نیمه تحتانی تنه جناغ محل قرارگیری دست برای ماساژ قلبی (CPR) است؛ پرهیز از فشار روی زائده خنجری برای جلوگیری از پارگی کبد حیاتی است.',
     focusTarget: [0, 1.24, 0.105],
     focusDistance: 0.48,
   },
-  {
-    id: 'true_ribs',
-    persianName: 'دنده‌های حقیقی (زوج‌های ۱ تا ۷)',
-    latinName: 'Costae verae (I–VII)',
-    englishName: 'True ribs (Pairs 1–7)',
-    division: 'axial',
-    region: 'thoracic',
-    regionLabel: 'قفسه سینه',
-    boneType: 'پهن (Flat)',
-    countInBody: 14,
-    description:
-      'هفت جفت دنده فوقانی قفسه سینه که هر کدام مستقیماً توسط غضروف دنده‌ای اختصاصی خود به استخوان جناغ متصل می‌شوند و از قلب و ریه‌ها محافظت می‌کنند.',
-    landmarks: ['سر و گردن دنده', 'تکمه دنده', 'ناودان دنده‌ای (مسیر عروق و اعصاب بین‌دنده‌ای)'],
-    nursingNotes:
-      'فضاهای بین‌دنده‌ای دنده‌های حقیقی مرجع شمارش برای محل سمع صداهای قلبی (نقاط آئورتیک، پولمونیک، تریکوسپید و میترال در فضای ۵) و تعبیه چست‌تیوب هستند.',
-    focusTarget: [0.09, 1.28, 0.04],
-    focusDistance: 0.62,
-  },
-  {
-    id: 'false_ribs',
-    persianName: 'دنده‌های کاذب (زوج‌های ۸ تا ۱۰)',
-    latinName: 'Costae spuriae (VIII–X)',
-    englishName: 'False ribs (Pairs 8–10)',
-    division: 'axial',
-    region: 'thoracic',
-    regionLabel: 'قفسه سینه',
-    boneType: 'پهن (Flat)',
-    countInBody: 6,
-    description:
-      'سه جفت دنده بعدی که غضروف‌هایشان مستقیماً به جناغ نمی‌رسند، بلکه به غضروف دنده هفتم متصل شده و حاشیه دنده‌ای (Costal margin) را می‌سازند.',
-    landmarks: ['غضروف دنده‌ای مشترک', 'حاشیه دنده‌ای تحتانی'],
-    nursingNotes:
-      'حاشیه دنده‌ای سمت راست محل لمس لبه کبد در معاینه شکم و سمت چپ محافظ طحال است؛ در ترومای دنده‌های ۸ تا ۱۰ همیشه باید پارگی کبد یا طحال را رد کرد.',
-    focusTarget: [0.11, 1.13, 0.04],
-    focusDistance: 0.56,
-  },
-  {
-    id: 'floating_ribs',
-    persianName: 'دنده‌های آزاد / شناور (زوج‌های ۱۱ و ۱۲)',
-    latinName: 'Costae fluctuantes (XI–XII)',
-    englishName: 'Floating ribs (Pairs 11–12)',
-    division: 'axial',
-    region: 'thoracic',
-    regionLabel: 'قفسه سینه',
-    boneType: 'پهن (Flat)',
-    countInBody: 4,
-    description:
-      'دو جفت پایینی دنده‌ها که تنها در عقب به مهره‌های T11 و T12 متصل بوده و در جلو هیچ اتصالی به جناغ یا غضروف‌های بالایی ندارند.',
-    landmarks: ['انتهای آزاد غضروفی', 'اتصال منفرد خلفی به T11-T12'],
-    nursingNotes:
-      'زاویه دنده‌ای-مهره‌ای (CVA) در زیر دنده دوازدهم محل دق برای بررسی حساسیت و عفونت کلیه (پیلونفریت) در معاینات پرستاری است.',
-    focusTarget: [0.105, 1.05, -0.02],
-    focusDistance: 0.5,
-  },
+  ...RIBS_1_TO_12_LIST,
 
-  // ======================== PECTORAL GIRDLE (4 bones) ========================
+  // ======================== PECTORAL GIRDLE & UPPER LIMB (10 bones) ========================
   {
     id: 'clavicle',
     persianName: 'استخوان ترقوه (جفت)',
@@ -657,11 +927,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'کمربند شانه‌ای',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'استخوان دراز با انحنای S-شکل در بالای قفسه سینه که جناغ را به استخوان کتف متصل کرده و شانه را در جای خود نگه می‌دارد.',
+    description: 'استخوان دراز با انحنای S-شکل در بالای قفسه سینه که جناغ را به استخوان کتف متصل کرده و شانه را در جای خود نگه می‌دارد.',
     landmarks: ['انتهای استرنال (میانی)', 'انتهای آکرومیال (جانبی)', 'شیار ساب‌کلاوین'],
-    nursingNotes:
-      'شایع‌ترین استخوان دچار شکستگی در کودکان و بزرگسالان در اثر افتادن روی شانه یا دست باز است. به دلیل مجاورت نزدیک با عروق ساب‌کلاوین و شبکه بازویی، بررسی نبض رادیال و حس دست پس از شکستگی ضروری است.',
+    nursingNotes: 'شایع‌ترین استخوان دچار شکستگی در کودکان و بزرگسالان است. بررسی نبض رادیال و حس دست پس از شکستگی ضروری است.',
     focusTarget: [0.09, 1.38, 0.075],
     focusDistance: 0.48,
   },
@@ -675,16 +943,12 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'کمربند شانه‌ای',
     boneType: 'پهن (Flat)',
     countInBody: 2,
-    description:
-      'استخوان پهن و مثلثی‌شکل در بخش خلفی قفسه سینه (روی دنده‌های ۲ تا ۷) که گودی کاسه‌ای (گلنوئید) آن با سر استخوان بازو مفصل شانه را می‌سازد.',
-    landmarks: ['زائده آکرومیون (Acromion)', 'خار کتف (Spine)', 'حفره گلنوئید', 'زائده کوراکوئید'],
-    nursingNotes:
-      'زائده آکرومیون لندمارک اصلی برای تعیین محل تزریق عضلانی (IM) در عضله دلتوئید است (۲ تا ۳ انگشت زیر لبه تحتانی آکرومیون).',
+    description: 'استخوان پهن و مثلثی‌شکل در بخش خلفی قفسه سینه (روی دنده‌های ۲ تا ۷) که گودی گلنوئید آن با سر استخوان بازو مفصل شانه را می‌سازد.',
+    landmarks: ['زائده آکرومیون', 'خار کتف', 'حفره گلنوئید', 'زائده کوراکوئید'],
+    nursingNotes: 'زائده آکرومیون لندمارک اصلی برای تعیین محل تزریق عضلانی (IM) در عضله دلتوئید است (۲ تا ۳ انگشت زیر لبه آکرومیون).',
     focusTarget: [0.135, 1.29, -0.085],
     focusDistance: 0.54,
   },
-
-  // ======================== UPPER LIMB (6 bones) ========================
   {
     id: 'humerus',
     persianName: 'استخوان بازو (جفت)',
@@ -695,11 +959,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام فوقانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'بزرگ‌ترین و بلندترین استخوان اندام فوقانی که در بالا با حفره گلنوئید کتف (مفصل شانه) و در پایین با زند زبرین و زیرین (مفصل آرنج) مفصل می‌شود.',
-    landmarks: ['سر و گردن جراحی', 'تکمه بزرگ و کوچک', 'برجستگی دلتوئید', 'ناودان عصب رادیال', 'اپیکوندیل داخلی و خارجی'],
-    nursingNotes:
-      'شکستگی تنه استخوان بازو می‌تواند به عصب رادیال آسیب بزند و باعث افتادگی مچ دست (Wrist drop) شود؛ بررسی اکستانسیون مچ و انگشتان در ارزیابی نوروواسکولار الزامی است.',
+    description: 'بزرگ‌ترین استخوان اندام فوقانی که در بالا با حفره گلنوئید کتف و در پایین با زند زبرین و زیرین مفصل می‌شود.',
+    landmarks: ['سر و گردن جراحی', 'تکمه بزرگ و کوچک', 'برجستگی دلتوئید', 'ناودان عصب رادیال'],
+    nursingNotes: 'شکستگی تنه استخوان بازو می‌تواند به عصب رادیال آسیب بزند و باعث افتادگی مچ دست (Wrist drop) شود.',
     focusTarget: [0.22, 1.2, 0.0],
     focusDistance: 0.62,
   },
@@ -713,11 +975,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام فوقانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'استخوان جانبی (سمت شست) ساعد که سر آن در آرنج می‌چرخد تا حرکات سوپینیشن و پرونیشن ساعد ایجاد شود و انتهای تحتانی پهن آن مفصل اصلی مچ دست را می‌سازد.',
-    landmarks: ['سر رادیوس', 'برجستگی رادیال', 'زائده نیزه‌ای رادیال (Styloid process)'],
-    nursingNotes:
-      'شکستگی دیستال رادیوس (شکستگی کولیس / Colles fracture) پس از افتادن روی دست باز بسیار شایع است. نبض شریان رادیال نیز دقیقاً در سطح قدامی انتهای دیستال این استخوان لمس می‌شود.',
+    description: 'استخوان جانبی (سمت شست) ساعد که سر آن در آرنج می‌چرخد و انتهای تحتانی پهن آن مفصل اصلی مچ دست را می‌سازد.',
+    landmarks: ['سر رادیوس', 'برجستگی رادیال', 'زائده نیزه‌ای رادیال'],
+    nursingNotes: 'شکستگی دیستال رادیوس (کولیس) بسیار شایع است و نبض شریان رادیال دقیقاً در سطح قدامی انتهای دیستال این استخوان لمس می‌شود.',
     focusTarget: [0.285, 0.94, 0.025],
     focusDistance: 0.56,
   },
@@ -731,16 +991,14 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام فوقانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'استخوان میانی (سمت انگشت کوچک) ساعد که در بالا با زائده آرنجی (اولکرانون) لولای پایدار مفصل آرنج را تشکیل می‌دهد.',
-    landmarks: ['زائده اولکرانون (آرنج)', 'بریدگی قرقره‌ای (Trochlear notch)', 'سر اولنا و زائده استایلوئید'],
-    nursingNotes:
-      'زائده اولکرانون به عنوان نقطه اتکا در بررسی بالینی آرنج و نیز محافظت از تکیه‌گاه عصبی اولنار در بیماران بستری (پیشگیری از نوروپاتی فشاری آرنج) اهمیت دارد.',
+    description: 'استخوان میانی (سمت انگشت کوچک) ساعد که در بالا با زائده آرنجی (اولکرانون) لولای پایدار مفصل آرنج را تشکیل می‌دهد.',
+    landmarks: ['زائده اولکرانون (آرنج)', 'بریدگی قرقره‌ای', 'زائده استایلوئید اولنا'],
+    nursingNotes: 'حفاظت از تکیه‌گاه عصبی اولنار در بیماران بستری (پیشگیری از نوروپاتی فشاری آرنج) اهمیت زیادی دارد.',
     focusTarget: [0.255, 0.94, -0.015],
     focusDistance: 0.56,
   },
 
-  // ======================== HAND: CARPALS, METACARPALS, PHALANGES (54 bones) ========================
+  // ======================== HAND (54 bones: 16 Carpals + 10 Metacarpals + 28 Phalanges) ========================
   {
     id: 'carpal_scaphoid',
     persianName: 'استخوان ناوی مچ دست / اسکافوئید (جفت)',
@@ -751,12 +1009,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'بزرگ‌ترین استخوان ردیف پروگزیمال مچ دست در سمت شست که کف انفیه‌دان آناتومیک (Anatomical snuffbox) را تشکیل می‌دهد.',
-    landmarks: ['تکمه اسکافوئید', 'کمر استخوان (محل تغذیه خونی)'],
-    nursingNotes:
-      'شایع‌ترین استخوان کارپال دچار شکستگی است؛ به دلیل خون‌رسانی معکوس، خطر نکروز آواسکولار و جوش نخوردن بالایی دارد. درد در انفیه‌دان آناتومیک حتی با رادیوگرافی اولیه نرمال نیازمند آتل‌بندی است.',
-    focusTarget: [0.315, 0.81, 0.025],
+    description: 'بزرگ‌ترین استخوان ردیف پروگزیمال مچ دست در سمت شست که کف انفیه‌دان آناتومیک را تشکیل می‌دهد.',
+    landmarks: ['تکمه اسکافوئید', 'کمر استخوان'],
+    nursingNotes: 'شایع‌ترین استخوان کارپال دچار شکستگی با خطر بالای نکروز آواسکولار؛ درد در انفیه‌دان آناتومیک نیازمند آتل‌بندی است.',
+    focusTarget: [0.315, 0.805, 0.025],
     focusDistance: 0.28,
   },
   {
@@ -769,12 +1025,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوان هلالی‌شکل در مرکز ردیف پروگزیمال مچ دست که بین اسکافوئید و تریکتروم قرار دارد و با رادیوس مفصل می‌شود.',
-    landmarks: ['سطح مفصلی هلالی برای کاپیتیت', 'وجه مفصلی پروگزیمال'],
-    nursingNotes:
-      'دررفتگی قدامی لونیت می‌تواند مستقیماً به عصب مدین داخل تونل کارپال فشار وارد کند و باعث علائم حاد سندرم تونل کارپال (گزگز انگشتان ۱ تا ۳) شود.',
-    focusTarget: [0.30, 0.812, 0.012],
+    description: 'استخوان هلالی‌شکل در مرکز ردیف پروگزیمال مچ دست که بین اسکافوئید و تریکتروم قرار دارد.',
+    landmarks: ['سطح مفصلی هلالی', 'وجه پروگزیمال'],
+    nursingNotes: 'دررفتگی قدامی لونیت می‌تواند به عصب مدین داخل تونل کارپال فشار وارد کرده و سندرم حاد تونل کارپال ایجاد کند.',
+    focusTarget: [0.3, 0.806, 0.012],
     focusDistance: 0.28,
   },
   {
@@ -787,12 +1041,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوان هرمی‌شکل در بخش میانی (سمت اولنار) ردیف اول مچ دست که روی سطح قدامی آن استخوان پیزیفورم قرار می‌گیرد.',
-    landmarks: ['وجه مفصلی بیضی برای پیزیفورم', 'سطح خلفی رباطی'],
-    nursingNotes:
-      'دومین استخوان شایع کارپال از نظر شکستگی (به‌ویژه شکستگی‌های کندگی پشتی در اثر هیپراکستانسیون مچ دست) محسوب می‌شود.',
-    focusTarget: [0.285, 0.812, 0.0],
+    description: 'استخوان هرمی‌شکل در بخش میانی (سمت اولنار) ردیف اول مچ دست که استخوان پیزیفورم روی آن می‌نشیند.',
+    landmarks: ['وجه مفصلی بیضی برای پیزیفورم', 'سطح خلفی'],
+    nursingNotes: 'دومین استخوان شایع کارپال از نظر شکستگی‌های کندگی پشتی در اثر هیپراکستانسیون مچ است.',
+    focusTarget: [0.285, 0.806, 0.0],
     focusDistance: 0.28,
   },
   {
@@ -805,12 +1057,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کنجدی (Sesamoid)',
     countInBody: 2,
-    description:
-      'استخوان کوچک و نخودی‌شکل درون تاندون عضله فلکسور کارپی اولناریس که در سطح قدامی استخوان تریکتروم لمس می‌شود.',
-    landmarks: ['برجستگی پالمار اولنار مچ دست', 'لندمارک کانال گویان (عصب اولنار)'],
-    nursingNotes:
-      'در لبه میانی قدام مچ دست به‌راحتی لمس می‌شود و همراه با قلاب هامیت، سقف کانال گویان (محل عبور عصب اولنار) را می‌سازد.',
-    focusTarget: [0.282, 0.808, 0.014],
+    description: 'استخوان کوچک و نخودی‌شکل درون تاندون فلکسور کارپی اولناریس که در سطح قدامی استخوان تریکتروم لمس می‌شود.',
+    landmarks: ['برجستگی پالمار اولنار', 'لندمارک کانال گویان'],
+    nursingNotes: 'در لبه میانی قدام مچ دست لمس می‌شود و سقف کانال گویان (محل عبور عصب اولنار) را می‌سازد.',
+    focusTarget: [0.282, 0.803, 0.014],
     focusDistance: 0.26,
   },
   {
@@ -823,12 +1073,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوانی در بخش جانبی ردیف دیستال مچ دست با سطح مفصلی زینی‌شکل که با متاکارپ اول (شست) مفصل شده و حرکت اپوزیشن شست را ممکن می‌سازد.',
+    description: 'استخوانی در بخش جانبی ردیف دیستال مچ دست با سطح مفصلی زینی که با متاکارپ اول (شست) مفصل می‌شود.',
     landmarks: ['مفصل زینی کارپومتاکارپال اول', 'تکمه تراپزیوم'],
-    nursingNotes:
-      'مفصل بین تراپزیوم و متاکارپ شست یکی از شایع‌ترین مفاصل دچار استئوآرتریت دست در سالمندان است که سبب درد پایه شست هنگام گرفتن اشیا می‌شود.',
-    focusTarget: [0.318, 0.79, 0.028],
+    nursingNotes: 'شایع‌ترین محل استئوآرتریت پایه شست در سالمندان است.',
+    focusTarget: [0.318, 0.785, 0.028],
     focusDistance: 0.28,
   },
   {
@@ -841,12 +1089,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'کوچک‌ترین استخوان ردیف دیستال مچ دست که به شکل گوه بین تراپزیوم و کاپیتیت قرار گرفته و با متاکارپ دوم مفصل می‌شود.',
-    landmarks: ['سطوح گوه ای مفصلی', 'اتصال محکم با متاکارپ ۲'],
-    nursingNotes:
-      'به دلیل قرارگیری محکم میان استخوان‌های مجاور، کمترین میزان شکستگی را در میان استخوان‌های کارپال دارد.',
-    focusTarget: [0.308, 0.79, 0.018],
+    description: 'کوچک‌ترین استخوان ردیف دیستال مچ دست که به شکل گوه بین تراپزیوم و کاپیتیت قرار گرفته و با متاکارپ دوم مفصل می‌شود.',
+    landmarks: ['سطوح گوه‌ای مفصلی', 'اتصال با متاکارپ ۲'],
+    nursingNotes: 'به دلیل موقعیت محصور، کمترین میزان شکستگی را در میان کارپال‌ها دارد.',
+    focusTarget: [0.308, 0.785, 0.018],
     focusDistance: 0.26,
   },
   {
@@ -859,12 +1105,10 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'بزرگ‌ترین و مرکزی‌ترین استخوان مچ دست که سر گرد آن با لونیت و اسکافوئید مفصل شده و محور مرکزی حرکات مچ است.',
+    description: 'بزرگ‌ترین و مرکزی‌ترین استخوان مچ دست که محور مرکزی حرکات مچ است.',
     landmarks: ['سر گرد کاپیتیت', 'گردن و تنه مرکزی'],
-    nursingNotes:
-      'در معاینه بالینی مچ دست، فرورفتگی خفیف دقیقاً پروگزیمال به پایه متاکارپ سوم نشانگر موقعیت کاپیتیت است و برای ارزیابی سینوویت مچ دست لمس می‌شود.',
-    focusTarget: [0.298, 0.79, 0.01],
+    nursingNotes: 'فرورفتگی پروگزیمال به متاکارپ سوم نشانگر موقعیت کاپیتیت برای ارزیابی سینوویت مچ است.',
+    focusTarget: [0.298, 0.785, 0.01],
     focusDistance: 0.28,
   },
   {
@@ -877,52 +1121,63 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'دست و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوان گوه‌ای‌شکل در بخش میانی ردیف دیستال مچ دست که دارای یک زائده قلاب‌مانند برجسته در سطح کف دست است و با متاکارپ‌های ۴ و ۵ مفصل می‌شود.',
+    description: 'استخوان گوه‌ای‌شکل در بخش میانی ردیف دیستال مچ دست با زائده قلاب‌مانند برجسته در کف دست.',
     landmarks: ['قلاب هامیت (Hook of hamate)', 'وجه مفصلی متاکارپ ۴ و ۵'],
-    nursingNotes:
-      'شکستگی قلاب هامیت در ورزشکاران راکت‌دار یا سقوط روی کف دست رخ می‌دهد و به دلیل مجاورت با شاخه عمقی عصب اولنار می‌تواند سبب ضعف عضلات ظریف دست شود.',
-    focusTarget: [0.285, 0.79, 0.004],
+    nursingNotes: 'شکستگی قلاب هامیت به دلیل مجاورت با عصب اولنار می‌تواند سبب ضعف عضلات ظریف دست شود.',
+    focusTarget: [0.285, 0.785, 0.004],
     focusDistance: 0.28,
   },
+  ...METACARPALS_1_TO_5,
   {
-    id: 'metacarpals',
-    persianName: 'استخوان‌های کف دست / متاکارپ‌ها (۱ تا ۵ جفت)',
-    latinName: 'Ossa metacarpi (I–V)',
-    englishName: 'Metacarpals (I–V)',
+    id: 'hand_phalanx_proximal',
+    persianName: 'بندهای پروگزیمال انگشتان دست (۱۰ عدد)',
+    latinName: 'Phalanges proximales manus (I–V)',
+    englishName: 'Proximal phalanges of the hand',
     division: 'appendicular',
     region: 'hand',
     regionLabel: 'دست و مچ',
     boneType: 'دراز (Long)',
     countInBody: 10,
-    description:
-      'پنج استخوان دراز مینیاتوری در کف هر دست (شماره‌گذاری از شست ۱ تا انگشت کوچک ۵) که بندهای انگشتان را به مچ دست متصل می‌کنند.',
-    landmarks: ['قاعده (Base)', 'تنه (Shaft)', 'سر (Head - بند انگشتان یا Knuckles)'],
-    nursingNotes:
-      'شکستگی گردن متاکارپ پنجم (شکستگی بوکسور / Boxer fracture) در اثر ضربه با مشت بسته بسیار شایع است. در رگ‌گیری پشت دست از روی فضاهای بین متاکارپ‌ها استفاده می‌شود.',
-    focusTarget: [0.305, 0.745, 0.015],
-    focusDistance: 0.34,
+    description: 'نخستین و بزرگ‌ترین ردیف بندهای انگشتان دست (۵ عدد در هر دست) که با سر متاکارپ‌ها مفاصل MCP (مفصل بندهای دست) را می‌سازند.',
+    landmarks: ['قاعده مقعر بیضی', 'تنه نیم‌استوانه‌ای', 'قرقره دیستال'],
+    nursingNotes: 'تورم و انحراف مفاصل MCP در انگشتان دست نشانه کلاسیک آرتریت روماتوئید در معاینات روماتولوژی است.',
+    focusTarget: [0.31, 0.7, 0.02],
+    focusDistance: 0.3,
   },
   {
-    id: 'hand_phalanges',
-    persianName: 'بندهای انگشتان دست / فالانژها (۲۸ عدد)',
-    latinName: 'Phalanges manus (Proximalis, Media, Distalis)',
-    englishName: 'Phalanges of the hand (14 per hand)',
+    id: 'hand_phalanx_middle',
+    persianName: 'بندهای میانی انگشتان دست (۸ عدد)',
+    latinName: 'Phalanges mediae manus (II–V)',
+    englishName: 'Middle phalanges of the hand',
     division: 'appendicular',
     region: 'hand',
     regionLabel: 'دست و مچ',
     boneType: 'دراز (Long)',
-    countInBody: 28,
-    description:
-      'در هر دست ۱۴ استخوان بند انگشت وجود دارد: انگشت شست ۲ بند (پروگزیمال و دیستال) و چهار انگشت دیگر هر کدام ۳ بند (پروگزیمال، میانی و دیستال) دارند.',
-    landmarks: ['بند پروگزیمال (۱۰ عدد)', 'بند میانی (۸ عدد)', 'بند دیستال (۱۰ عدد)'],
-    nursingNotes:
-      'پایش پرشدگی مویرگی (Capillary refill < 2 ثانیه) و پالس‌اکسیمتری روی بند دیستال انگشتان دست از ارزیابی‌های حیاتی پرستاری پس از گچ‌گیری یا آسیب عروقی اندام است.',
+    countInBody: 8,
+    description: 'ردیف میانی بندهای انگشتان که فقط در چهار انگشت اشاره تا کوچک وجود دارد (انگشت شست فاقد بند میانی است).',
+    landmarks: ['قاعده دوحفره‌ای', 'محل اتصال تاندون خم‌کننده سطحی'],
+    nursingNotes: 'آسیب تاندون‌های خم‌کننده در بند میانی نیازمند آتل‌بندی دقیق و توان‌بخشی جهت حفظ دامنه حرکتی PIP است.',
     focusTarget: [0.31, 0.675, 0.02],
-    focusDistance: 0.34,
+    focusDistance: 0.3,
+  },
+  {
+    id: 'hand_phalanx_distal',
+    persianName: 'بندهای دیستال / انتهایی انگشتان دست (۱۰ عدد)',
+    latinName: 'Phalanges distales manus (I–V)',
+    englishName: 'Distal phalanges of the hand',
+    division: 'appendicular',
+    region: 'hand',
+    regionLabel: 'دست و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 10,
+    description: 'انتهایی‌ترین بند انگشتان دست (۵ عدد در هر دست) با نوک پهن نعل‌اسبی (Ungual tuberosity) که بستر ناخن روی آن قرار می‌گیرد.',
+    landmarks: ['توبرکول انتهایی (Ungual tuft)', 'قاعده مفصلی DIP'],
+    nursingNotes: 'پایش پرشدگی مویرگی (Capillary refill < 2 ثانیه) و نصب پروب پالس‌اکسیمتری روی بند دیستال انگشتان دست از چک‌های حیاتی پرستاری است.',
+    focusTarget: [0.31, 0.65, 0.02],
+    focusDistance: 0.28,
   },
 
-  // ======================== PELVIC GIRDLE (2 bones) ========================
+  // ======================== PELVIC GIRDLE & LOWER LIMB (10 bones) ========================
   {
     id: 'pelvis_coxal',
     persianName: 'استخوان لگن / بی‌نام (جفت: ایلئوم، ایسکیوم، پوبیس)',
@@ -933,16 +1188,12 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'کمربند لگنی',
     boneType: 'نامنظم (Irregular)',
     countInBody: 2,
-    description:
-      'دو استخوان بزرگ لگنی که در دوران کودکی از سه بخش جداگانه خاصره (Ilium)، نشیمنگاهی (Ischium) و شرمگاهی (Pubis) تشکیل شده و در حفره حقه‌ای (استابولوم) به هم جوش می‌خورند.',
-    landmarks: ['ستیغ ایلیاک (Iliac crest)', 'خار خاصره‌ای قدامی فوقانی (ASIS)', 'حفره استابولوم', 'برجستگی ایسکیال', 'ارتفاق عانه (Pubic symphysis)'],
-    nursingNotes:
-      'ستون فقرات از طریق لگن وزن را به پاها منتقل می‌کند. ستیغ ایلیاک خلفی-فوقانی محل استاندارد آسپیراسیون و بیوپسی مغز استخوان در بزرگسالان و نیز مرجع تزریق عضلانی ونتروگلوتئال (ایمن‌ترین محل تزریق IM) است.',
+    description: 'دو استخوان بزرگ لگنی حاصل جوش خوردن بخش‌های خاصره (Ilium)، نشیمنگاهی (Ischium) و شرمگاهی (Pubis) در حفره استابولوم.',
+    landmarks: ['ستیغ ایلیاک', 'خار قدامی فوقانی (ASIS)', 'حفره استابولوم', 'برجستگی ایسکیال'],
+    nursingNotes: 'مرجع اصلی تزریق عضلانی ونتروگلوتئال (ایمن‌ترین محل IM) و آسپیراسیون مغز استخوان از ستیغ ایلیاک است.',
     focusTarget: [0.095, 0.91, 0.015],
     focusDistance: 0.56,
   },
-
-  // ======================== LOWER LIMB (8 bones) ========================
   {
     id: 'femur',
     persianName: 'استخوان ران / فمور (جفت)',
@@ -953,11 +1204,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام تحتانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'بلندترین، سنگین‌ترین و قوی‌ترین استخوان بدن انسان که در بالا با استابولوم لگن (مفصل ران) و در پایین با درشت‌نی و کشکک (مفصل زانو) مفصل می‌شود.',
-    landmarks: ['سر و گردن فمور', 'تروکانتر بزرگ و کوچک', 'تنه فمور', 'کندیل داخلی و خارجی'],
-    nursingNotes:
-      'شکستگی گردن فمور در سالمندان مبتلا به پوکی استخوان بسیار شایع است و با کوتاه شدن و چرخش به خارج پا تظاهر می‌یابد؛ همچنین شکستگی تنه فمور خطر خونریزی شدید (تا ۱۵۰۰ میلی‌لیتر) و آمبولی چربی دارد.',
+    description: 'بلندترین، سنگین‌ترین و قوی‌ترین استخوان بدن انسان که مفصل ران را با لگن و مفصل زانو را با درشت‌نی می‌سازد.',
+    landmarks: ['سر و گردن فمور', 'تروکانتر بزرگ و کوچک', 'خط خشن (Linea aspera)', 'کندیل‌های دیستال'],
+    nursingNotes: 'شکستگی گردن فمور با کوتاه شدن و چرخش به خارج پا تظاهر می‌یابد؛ شکستگی تنه فمور خطر خونریزی شدید و آمبولی چربی دارد.',
     focusTarget: [0.11, 0.68, 0.01],
     focusDistance: 0.72,
   },
@@ -971,11 +1220,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام تحتانی',
     boneType: 'کنجدی (Sesamoid)',
     countInBody: 2,
-    description:
-      'بزرگ‌ترین استخوان کنجدی (سزاموئید) بدن که درون تاندون عضله چهارسر ران قرار گرفته و با افزایش اهرم مکانیکی، باز شدن زانو را تسهیل و از مفصل محافظت می‌کند.',
-    landmarks: ['قاعده کشکک (بالا)', 'رأس کشکک (پایین)', 'سطح مفصلی خلفی'],
-    nursingNotes:
-      'دق روی تاندون زیر کشکک برای بررسی رفلکس وتری عمقی زانو (Patellar reflex - سطح نخاعی L2-L4) در معاینات عصبی و پایش بیماران تحت سولفات منیزیم استفاده می‌شود.',
+    description: 'بزرگ‌ترین استخوان کنجدی بدن درون تاندون چهارسر ران که اهرم مکانیکی باز شدن زانو را افزایش می‌دهد.',
+    landmarks: ['قاعده کشکک', 'رأس کشکک', 'سطح مفصلی خلفی'],
+    nursingNotes: 'دق روی تاندون زیر کشکک برای بررسی رفلکس وتری عمقی زانو (L2–L4) در بیماران تحت سولفات منیزیم استفاده می‌شود.',
     focusTarget: [0.105, 0.47, 0.052],
     focusDistance: 0.36,
   },
@@ -989,11 +1236,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام تحتانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'دومین استخوان بزرگ بدن و استخوان اصلی تحمل‌کننده وزن در ساق پا که در سمت داخل (مدیال) قرار گرفته و قوزک داخلی مچ پا را می‌سازد.',
-    landmarks: ['پلاتوی تیبیا (کندیل‌های داخلی و خارجی)', 'تکمه درشت‌نی (Tibial tuberosity)', 'لبه قدامی تیز (ساق)', 'قوزک داخلی (Medial malleolus)'],
-    nursingNotes:
-      'بخش قدامی-داخلی پروگزیمال تیبیا (زیر تکمه درشت‌نی) نخستین و رایج‌ترین محل برای دسترسی داخل استخوانی (Intraosseous / IO access) در احیای اورژانسی کودکان و بزرگسالان هنگام عدم دسترسی وریدی است.',
+    description: 'استخوان اصلی تحمل‌کننده وزن در ساق پا در سمت داخل که قوزک داخلی مچ پا را می‌سازد.',
+    landmarks: ['پلاتوی تیبیا', 'تکمه درشت‌نی (Tibial tuberosity)', 'لبه قدامی تیز', 'قوزک داخلی'],
+    nursingNotes: 'زیر تکمه درشت‌نی نخستین محل دسترسی داخل استخوانی (IO) در احیای اورژانسی است.',
     focusTarget: [0.095, 0.27, 0.015],
     focusDistance: 0.65,
   },
@@ -1007,16 +1252,14 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'اندام تحتانی',
     boneType: 'دراز (Long)',
     countInBody: 2,
-    description:
-      'استخوان باریک و بلند در سمت خارج (لترال) ساق پا که مستقیماً وزن را تحمل نمی‌کند، اما محل اتصال عضلات و پایدارکننده مچ پا (قوزک خارجی) است.',
-    landmarks: ['سر فیبولا (مجاور عصب پرونئال مشترک)', 'تنه باریک', 'قوزک خارجی (Lateral malleolus)'],
-    nursingNotes:
-      'عصب پرونئال مشترک دور گردن فیبولا می‌چرخد؛ فشار گچ ساق یا پوزیشن نادرست در اتاق عمل روی سر فیبولا می‌تواند موجب آسیب عصب و افتادگی پا (Foot drop) شود.',
+    description: 'استخوان باریک در سمت خارج ساق پا که محل اتصال عضلات و سازنده قوزک خارجی مچ پا است.',
+    landmarks: ['سر فیبولا (عصب پرونئال مشترک)', 'تنه باریک', 'قوزک خارجی'],
+    nursingNotes: 'فشار گچ روی سر فیبولا می‌تواند به عصب پرونئال آسیب زده و باعث افتادگی پا (Foot drop) شود.',
     focusTarget: [0.128, 0.26, -0.012],
     focusDistance: 0.62,
   },
 
-  // ======================== FOOT: TARSALS, METATARSALS, PHALANGES (52 bones) ========================
+  // ======================== FOOT (52 bones: 14 Tarsals + 10 Metatarsals + 28 Phalanges) ========================
   {
     id: 'tarsal_calcaneus',
     persianName: 'استخوان پاشنه / کالکانئوس (جفت)',
@@ -1027,11 +1270,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'پا و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'بزرگ‌ترین و قوی‌ترین استخوان مچ پا که پاشنه را تشکیل می‌دهد، تاندون آشیل به خلف آن متصل می‌شود و وزن بدن را به زمین منتقل می‌کند.',
-    landmarks: ['تکمه پاشنه‌ای (محل اتصال تاندون آشیل)', 'سوستنتاکولوم تالی', 'سطح مفصلی با تالوس و کوبوئید'],
-    nursingNotes:
-      'پاشنه پا پس از ساکروم دومین محل شایع ایجاد زخم فشاری در بیماران بستری است؛ بالا نگه داشتن پاشنه با بالش زیر ساق (Floating heels) روش استاندارد پیشگیری است. در نوزادان لبه خارجی پاشنه محل خون‌گیری غربالگری است.',
+    description: 'بزرگ‌ترین استخوان مچ پا که پاشنه را تشکیل داده، تاندون آشیل به خلف آن می‌چسبد و وزن را به زمین منتقل می‌کند.',
+    landmarks: ['تکمه پاشنه‌ای', 'سوستنتاکولوم تالی'],
+    nursingNotes: 'دومین محل شایع زخم فشاری در بیماران بستری؛ بالابردن پاشنه با بالش زیر ساق (Floating heels) استاندارد پیشگیری است.',
     focusTarget: [0.105, 0.045, -0.015],
     focusDistance: 0.32,
   },
@@ -1045,11 +1286,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'پا و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'دومین استخوان بزرگ مچ پا که بین استخوان‌های ساق (تیبیا و فیبولا) در بالا و پاشنه در پایین قرار گرفته و مفصل لولایی مچ پا را می‌سازد.',
-    landmarks: ['قرقره تالوس (Trochlea)', 'گردن و سر تالوس'],
-    nursingNotes:
-      'تالوس هیچ اتصال عضلانی ندارد و خون‌رسانی محدودی دارد؛ شکستگی گردن تالوس خطر بالای نکروز آواسکولار و آرتروز زودرس مچ پا دارد.',
+    description: 'دومین استخوان بزرگ مچ پا که بین استخوان‌های ساق در بالا و پاشنه در پایین قرار گرفته و مفصل مچ پا را می‌سازد.',
+    landmarks: ['قرقره تالوس', 'گردن و سر تالوس'],
+    nursingNotes: 'تالوس فاقد اتصال عضلانی است و شکستگی گردن آن خطر بالای نکروز آواسکولار دارد.',
     focusTarget: [0.105, 0.082, 0.02],
     focusDistance: 0.3,
   },
@@ -1063,11 +1302,9 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'پا و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوان قایقی‌شکل در بخش داخلی قوس طولی کف پا که در عقب با سر تالوس و در جلو با سه استخوان میخی مفصل می‌شود.',
-    landmarks: ['تکمه ناویکولار (محل اتصال تاندون تیبیالیس خلفی)'],
-    nursingNotes:
-      'تکمه ناویکولار در لبه داخلی پا لمس می‌شود و مرجع کلیدی در ارزیابی صافی کف پا و اختلال تاندون تیبیالیس خلفی است.',
+    description: 'استخوان قایقی‌شکل در بخش داخلی قوس طولی پا بین سر تالوس و سه استخوان میخی.',
+    landmarks: ['تکمه ناویکولار'],
+    nursingNotes: 'تکمه ناویکولار در لبه داخلی پا لمس می‌شود و مرجع ارزیابی صافی کف پا است.',
     focusTarget: [0.09, 0.068, 0.058],
     focusDistance: 0.28,
   },
@@ -1081,67 +1318,108 @@ export const BONES_CATALOG: BoneInfo[] = [
     regionLabel: 'پا و مچ',
     boneType: 'کوتاه (Short)',
     countInBody: 2,
-    description:
-      'استخوان مکعبی‌شکل در لبه خارجی مچ پا که بین پاشنه در عقب و متاتارس‌های ۴ و ۵ در جلو قرار دارد و قوس خارجی پا را تثبیت می‌کند.',
+    description: 'استخوان مکعبی در لبه خارجی مچ پا بین پاشنه و متاتارس‌های ۴ و ۵.',
     landmarks: ['ناودان تاندون پرونئوس لونگوس', 'تکمه کوبوئید'],
-    nursingNotes:
-      'در پیچ‌خوردگی‌های شدید مچ پا، نیمه‌دررفتگی یا شکستگی فشاری کوبوئید می‌تواند سبب درد مداوم در لبه خارجی پا هنگام تحمل وزن شود.',
+    nursingNotes: 'در پیچ‌خوردگی‌های شدید مچ پا، درد لبه خارجی پا هنگام وزن‌گذاری می‌تواند ناشی از آسیب کوبوئید باشد.',
     focusTarget: [0.125, 0.055, 0.062],
     focusDistance: 0.28,
   },
   {
-    id: 'tarsal_cuneiforms',
-    persianName: 'استخوان‌های میخی پا: داخلی، میانی، خارجی (۳ جفت)',
-    latinName: 'Ossa cuneiformia (Mediale, Intermedium, Laterale)',
-    englishName: 'Cuneiform bones (Medial, Intermediate, Lateral)',
+    id: 'tarsal_cuneiform_medial',
+    persianName: 'استخوان میخی داخلی پا (جفت)',
+    latinName: 'Os cuneiforme mediale',
+    englishName: 'Medial cuneiform bone',
     division: 'appendicular',
     region: 'foot',
     regionLabel: 'پا و مچ',
     boneType: 'کوتاه (Short)',
-    countInBody: 6,
-    description:
-      'سه استخوان گوه‌ای‌شکل در بخش میانی پا (داخلی، میانی و خارجی) که در ردیف جلو به متاتارس‌های ۱، ۲ و ۳ متصل شده و قوس عرضی پا را می‌سازند.',
-    landmarks: ['میخی داخلی (بزرگ‌ترین، جفت)', 'میخی میانی (کوچک‌ترین، جفت)', 'میخی خارجی (جفت)'],
-    nursingNotes:
-      'مفصل بین استخوان‌های میخی و متاتارس‌های ۱ و ۲ (مفصل لیسفرانک) در پایداری قوس پا حیاتی است؛ تورم کف پا و کبودی کف‌پایی پس از ضربه هشداری برای آسیب لیسفرانک است.',
-    focusTarget: [0.10, 0.062, 0.088],
-    focusDistance: 0.3,
+    countInBody: 2,
+    description: 'بزرگ‌ترین استخوان از سه استخوان میخی مچ پا که در لبه داخلی بین ناویکولار و متاتارس اول (شست) قرار دارد.',
+    landmarks: ['سطح مفصلی با متاتارس ۱', 'لبه داخلی قوس پا'],
+    nursingNotes: 'ثبات‌دهنده ستون داخلی قوس پا و متصل به تاندون تیبیالیس قدامی.',
+    focusTarget: [0.088, 0.06, 0.086],
+    focusDistance: 0.28,
   },
   {
-    id: 'metatarsals',
-    persianName: 'استخوان‌های کف پا / متاتارس‌ها (۱ تا ۵ جفت)',
-    latinName: 'Ossa metatarsi (I–V)',
-    englishName: 'Metatarsals (I–V)',
+    id: 'tarsal_cuneiform_intermediate',
+    persianName: 'استخوان میخی میانی پا (جفت)',
+    latinName: 'Os cuneiforme intermedium',
+    englishName: 'Intermediate cuneiform bone',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'کوتاه (Short)',
+    countInBody: 2,
+    description: 'کوچک‌ترین استخوان از سه استخوان میخی پا که به شکل گوه بین میخی داخلی و خارجی قرار گرفته و به متاتارس دوم متصل می‌شود.',
+    landmarks: ['تاق گوه‌ای قوس عرضی', 'مفصل لیسفرانک'],
+    nursingNotes: 'همراه با قاعده متاتارس دوم قفل مکانیکی قوس عرضی پا را تشکیل می‌دهد.',
+    focusTarget: [0.1, 0.062, 0.088],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'tarsal_cuneiform_lateral',
+    persianName: 'استخوان میخی خارجی پا (جفت)',
+    latinName: 'Os cuneiforme laterale',
+    englishName: 'Lateral cuneiform bone',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'کوتاه (Short)',
+    countInBody: 2,
+    description: 'استخوان میخی با اندازه متوسط در سمت جانبی که بین میخی میانی و کوبوئید قرار دارد و با متاتارس سوم مفصل می‌شود.',
+    landmarks: ['وجه مفصلی کوبوئید', 'مفصل با متاتارس ۳'],
+    nursingNotes: 'تورم و کبودی کف پا روی ناحیه میخی‌ها پس از ضربه نشانه هشدار آسیب مفصل لیسفرانک است.',
+    focusTarget: [0.112, 0.06, 0.086],
+    focusDistance: 0.28,
+  },
+  ...METATARSALS_1_TO_5,
+  {
+    id: 'foot_phalanx_proximal',
+    persianName: 'بندهای پروگزیمال انگشتان پا (۱۰ عدد)',
+    latinName: 'Phalanges proximales pedis (I–V)',
+    englishName: 'Proximal phalanges of the foot',
     division: 'appendicular',
     region: 'foot',
     regionLabel: 'پا و مچ',
     boneType: 'دراز (Long)',
     countInBody: 10,
-    description:
-      'پنج استخوان دراز در بخش قدامی-میانی کف هر پا که از شست پا (متاتارس اول ضخیم‌ترین) تا انگشت کوچک (پنجم) شماره‌گذاری می‌شوند.',
-    landmarks: ['سر متاتارس اول (تحمل‌کننده وزن)', 'تکمه قاعده متاتارس پنجم (محل شکستگی جونز)'],
-    nursingNotes:
-      'سر متاتارس‌های ۱ و ۵ نقاط پرفشار کف پا هستند که در بیماران دیابتی با نوروپاتی محیطی مستعد ایجاد زخم پای دیابتی (DFU) می‌باشند؛ معاینه روزانه کف پا در پرستاری دیابت حیاتی است.',
-    focusTarget: [0.105, 0.045, 0.135],
-    focusDistance: 0.34,
+    description: 'نخستین ردیف بندهای انگشتان پا (۵ عدد در هر پا) که با سر متاتارس‌ها مفاصل MTP را تشکیل می‌دهند.',
+    landmarks: ['قاعده مقعر', 'تنه کوتاه', 'سر قرقره‌ای'],
+    nursingNotes: 'انحراف شست پا به خارج (هالوکس والگوس / بونیون) در مفصل MTP اول می‌تواند با کفش تنگ سبب زخم فشاری شود.',
+    focusTarget: [0.105, 0.034, 0.185],
+    focusDistance: 0.3,
   },
   {
-    id: 'foot_phalanges',
-    persianName: 'بندهای انگشتان پا / فالانژها (۲۸ عدد)',
-    latinName: 'Phalanges pedis (Proximalis, Media, Distalis)',
-    englishName: 'Phalanges of the foot (14 per foot)',
+    id: 'foot_phalanx_middle',
+    persianName: 'بندهای میانی انگشتان پا (۸ عدد)',
+    latinName: 'Phalanges mediae pedis (II–V)',
+    englishName: 'Middle phalanges of the foot',
     division: 'appendicular',
     region: 'foot',
     regionLabel: 'پا و مچ',
     boneType: 'دراز (Long)',
-    countInBody: 28,
-    description:
-      'چهارده استخوان بند انگشت در هر پا (انگشت شست ۲ بند پروگزیمال و دیستال؛ چهار انگشت دیگر هر کدام ۳ بند: پروگزیمال، میانی و دیستال) که در تعادل و فاز فشار راه رفتن نقش دارند.',
-    landmarks: ['بندهای پروگزیمال (۱۰ عدد)', 'بندهای میانی (۸ عدد)', 'بندهای دیستال (۱۰ عدد)'],
-    nursingNotes:
-      'بررسی رنگ، گرما، حس و پرشدگی مویرگی انگشتان پا به همراه لمس نبض پشت پایی (Dorsalis pedis بین متاتارس ۱ و ۲) بخش استاندارد چک ۵P نوروواسکولار پرستاری است.',
-    focusTarget: [0.105, 0.032, 0.195],
-    focusDistance: 0.34,
+    countInBody: 8,
+    description: 'بندهای بسیار کوتاه میانی در چهار انگشت کوچک‌تر پا (شست پا فقط دو بند پروگزیمال و دیستال دارد).',
+    landmarks: ['تنه کوتاه مکعبی‌شکل', 'سطوح مفصلی بین‌انگشتی'],
+    nursingNotes: 'خم‌شدگی غیرطبیعی مفاصل بین بند پروگزیمال و میانی (انگشت چکشی / Hammer toe) در بیماران دیابتی مستعد زخم اصطکاکی است.',
+    focusTarget: [0.11, 0.032, 0.2],
+    focusDistance: 0.28,
+  },
+  {
+    id: 'foot_phalanx_distal',
+    persianName: 'بندهای دیستال / انتهایی انگشتان پا (۱۰ عدد)',
+    latinName: 'Phalanges distales pedis (I–V)',
+    englishName: 'Distal phalanges of the foot',
+    division: 'appendicular',
+    region: 'foot',
+    regionLabel: 'پا و مچ',
+    boneType: 'دراز (Long)',
+    countInBody: 10,
+    description: 'انتهایی‌ترین بند انگشتان پا با سر پهن زیر ناخن که در تعادل و فشار نهایی گام‌برداشتن نقش دارد.',
+    landmarks: ['توبرکول انتهایی زیر ناخن', 'قاعده پهن'],
+    nursingNotes: 'بررسی رنگ، گرما، حس و پرشدگی مویرگی انگشتان پا بخش ضروری چک ۵P نوروواسکولار در مراقبت ارتوپدی و دیابت است.',
+    focusTarget: [0.105, 0.03, 0.215],
+    focusDistance: 0.28,
   },
 ];
 
@@ -1155,6 +1433,7 @@ export interface QuizQuestion {
   id: string;
   question: string;
   targetBoneId: string;
+  acceptedBoneIds?: string[];
   hint: string;
   clinicalRationale: string;
 }
@@ -1197,10 +1476,11 @@ export const NURSING_QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'q6',
-    question: 'پونکسیون کمری (LP) برای نمونه‌گیری مایع مغزی-نخاعی معمولاً در فضای بین‌مهره‌ای L3-L4 در کدام بخش ستون فقرات انجام می‌شود؟',
-    targetBoneId: 'lumbar_vertebrae',
-    hint: '۵ مهره بزرگ در ناحیه کمر هستند.',
-    clinicalRationale: 'مهره‌های کمری (Lumbar vertebrae) در سطح L3-L4 پایین‌تر از انتهای طناب نخاعی (L1-L2) قرار دارند و ورود ایمن به فضای ساب‌آراکنوئید را ممکن می‌سازند.',
+    question: 'پونکسیون کمری (LP) برای نمونه‌گیری مایع مغزی-نخاعی معمولاً در سطح خط توفیه (بین دو ستیغ ایلیاک) در کدام مهره کمری انجام می‌شود؟',
+    targetBoneId: 'lumbar_l4',
+    acceptedBoneIds: ['lumbar_l3', 'lumbar_l4', 'lumbar_l5'],
+    hint: 'مهره چهارم یا سوم در ناحیه کمر (پایین‌تر از L1-L2).',
+    clinicalRationale: 'مهره‌های کمری L3 و L4 پایین‌تر از انتهای طناب نخاعی (L1-L2) قرار دارند و ورود ایمن به فضای ساب‌آراکنوئید را ممکن می‌سازند.',
   },
   {
     id: 'q7',
@@ -1225,17 +1505,44 @@ export const NURSING_QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'q10',
-    question: 'بیمار دیابتی با نوروپاتی محیطی در سر کدام استخوان‌ها بیشترین خطر ابتلا به زخم فشاری کف پا را دارد؟',
-    targetBoneId: 'metatarsals',
-    hint: 'پنج استخوان کشیده بین مچ و انگشتان پا هستند.',
-    clinicalRationale: 'سر استخوان‌های کف پا (Metatarsals) به‌ویژه متاتارس اول و پنجم بیشترین فشار را هنگام راه رفتن تحمل می‌کنند و مستعد زخم پای دیابتی هستند.',
+    question: 'کدام دنده دقیقاً در سطح زاویه جناغی (زاویه لوئیس) به جناغ متصل شده و مرجع شمارش فضاهای بین‌دنده‌ای نوار قلب (ECG) است؟',
+    targetBoneId: 'rib_2',
+    hint: 'دومین دنده از بالا در قفسه سینه.',
+    clinicalRationale: 'دنده دوم (Costa II) دقیقاً در محل مفصل مانوبریواسترنال به زاویه لوئیس می‌چسبد و معیار شمارش فضاهای بین‌دنده‌ای است.',
   },
 ];
+
+const DYNAMIC_NEIGHBORS: Record<string, string[]> = {};
+
+for (let c = 3; c <= 7; c++) {
+  const prev = c === 3 ? 'cervical_c2' : `cervical_c${c - 1}`;
+  const next = c === 7 ? 'thoracic_t1' : `cervical_c${c + 1}`;
+  DYNAMIC_NEIGHBORS[`cervical_c${c}`] = [prev, next, ...(c <= 4 ? ['hyoid'] : [])];
+}
+for (let t = 1; t <= 12; t++) {
+  const prev = t === 1 ? 'cervical_c7' : `thoracic_t${t - 1}`;
+  const next = t === 12 ? 'lumbar_l1' : `thoracic_t${t + 1}`;
+  DYNAMIC_NEIGHBORS[`thoracic_t${t}`] = [prev, next, `rib_${t}`];
+}
+for (let l = 1; l <= 5; l++) {
+  const prev = l === 1 ? 'thoracic_t12' : `lumbar_l${l - 1}`;
+  const next = l === 5 ? 'sacrum' : `lumbar_l${l + 1}`;
+  DYNAMIC_NEIGHBORS[`lumbar_l${l}`] = [prev, next, ...(l >= 4 ? ['pelvis_coxal'] : [])];
+}
+for (let r = 1; r <= 12; r++) {
+  const list = [`thoracic_t${r}`];
+  if (r > 1) list.push(`rib_${r - 1}`);
+  if (r < 12) list.push(`rib_${r + 1}`);
+  if (r <= 10) list.push('sternum');
+  if (r === 1) list.push('clavicle');
+  if (r >= 2 && r <= 7) list.push('scapula');
+  DYNAMIC_NEIGHBORS[`rib_${r}`] = list;
+}
 
 export const BONE_NEIGHBORS: Record<string, string[]> = {
   frontal: ['parietal', 'nasal', 'zygomatic', 'maxilla', 'sphenoid', 'ethmoid', 'lacrimal'],
   parietal: ['frontal', 'temporal', 'occipital', 'sphenoid'],
-  temporal: ['parietal', 'occipital', 'sphenoid', 'zygomatic', 'mandible', 'auditory_ossicles'],
+  temporal: ['parietal', 'occipital', 'sphenoid', 'zygomatic', 'mandible', 'ossicle_malleus', 'ossicle_incus', 'ossicle_stapes'],
   occipital: ['parietal', 'temporal', 'sphenoid', 'cervical_c1'],
   sphenoid: ['frontal', 'parietal', 'temporal', 'occipital', 'ethmoid', 'zygomatic', 'palatine', 'vomer'],
   ethmoid: ['frontal', 'sphenoid', 'nasal', 'lacrimal', 'vomer', 'inferior_nasal_concha', 'maxilla'],
@@ -1247,21 +1554,18 @@ export const BONE_NEIGHBORS: Record<string, string[]> = {
   palatine: ['maxilla', 'sphenoid', 'vomer', 'inferior_nasal_concha'],
   inferior_nasal_concha: ['maxilla', 'ethmoid', 'lacrimal', 'palatine'],
   vomer: ['ethmoid', 'sphenoid', 'maxilla', 'palatine'],
-  hyoid: ['mandible', 'cervical_c3_c7'],
-  auditory_ossicles: ['temporal'],
+  hyoid: ['mandible', 'cervical_c3'],
+  ossicle_malleus: ['temporal', 'ossicle_incus'],
+  ossicle_incus: ['ossicle_malleus', 'ossicle_stapes', 'temporal'],
+  ossicle_stapes: ['ossicle_incus', 'temporal'],
   cervical_c1: ['occipital', 'cervical_c2'],
-  cervical_c2: ['cervical_c1', 'cervical_c3_c7'],
-  cervical_c3_c7: ['cervical_c2', 'thoracic_vertebrae', 'hyoid'],
-  thoracic_vertebrae: ['cervical_c3_c7', 'lumbar_vertebrae', 'true_ribs', 'false_ribs', 'floating_ribs', 'scapula'],
-  lumbar_vertebrae: ['thoracic_vertebrae', 'sacrum', 'pelvis_coxal'],
-  sacrum: ['lumbar_vertebrae', 'coccyx', 'pelvis_coxal'],
+  cervical_c2: ['cervical_c1', 'cervical_c3'],
+  ...DYNAMIC_NEIGHBORS,
+  sacrum: ['lumbar_l5', 'coccyx', 'pelvis_coxal'],
   coccyx: ['sacrum'],
-  sternum: ['clavicle', 'true_ribs', 'false_ribs'],
-  true_ribs: ['sternum', 'thoracic_vertebrae', 'clavicle', 'false_ribs', 'scapula'],
-  false_ribs: ['true_ribs', 'thoracic_vertebrae', 'sternum', 'floating_ribs'],
-  floating_ribs: ['false_ribs', 'thoracic_vertebrae'],
-  clavicle: ['sternum', 'scapula', 'true_ribs', 'humerus'],
-  scapula: ['clavicle', 'humerus', 'true_ribs', 'thoracic_vertebrae'],
+  sternum: ['clavicle', 'rib_1', 'rib_2', 'rib_3', 'rib_4', 'rib_5', 'rib_6', 'rib_7'],
+  clavicle: ['sternum', 'scapula', 'rib_1', 'humerus'],
+  scapula: ['clavicle', 'humerus', 'rib_2', 'rib_3', 'rib_4', 'rib_5', 'rib_6', 'rib_7'],
   humerus: ['scapula', 'clavicle', 'radius', 'ulna'],
   radius: ['humerus', 'ulna', 'carpal_scaphoid', 'carpal_lunate'],
   ulna: ['humerus', 'radius', 'carpal_triquetrum', 'carpal_lunate'],
@@ -1269,23 +1573,36 @@ export const BONE_NEIGHBORS: Record<string, string[]> = {
   carpal_lunate: ['radius', 'ulna', 'carpal_scaphoid', 'carpal_triquetrum', 'carpal_capitate', 'carpal_hamate'],
   carpal_triquetrum: ['ulna', 'carpal_lunate', 'carpal_pisiform', 'carpal_hamate'],
   carpal_pisiform: ['carpal_triquetrum', 'carpal_hamate'],
-  carpal_trapezium: ['carpal_scaphoid', 'carpal_trapezoid', 'metacarpals'],
-  carpal_trapezoid: ['carpal_scaphoid', 'carpal_trapezium', 'carpal_capitate', 'metacarpals'],
-  carpal_capitate: ['carpal_scaphoid', 'carpal_lunate', 'carpal_trapezoid', 'carpal_hamate', 'metacarpals'],
-  carpal_hamate: ['carpal_lunate', 'carpal_triquetrum', 'carpal_pisiform', 'carpal_capitate', 'metacarpals'],
-  metacarpals: ['carpal_trapezium', 'carpal_trapezoid', 'carpal_capitate', 'carpal_hamate', 'hand_phalanges'],
-  hand_phalanges: ['metacarpals'],
-  pelvis_coxal: ['sacrum', 'lumbar_vertebrae', 'femur'],
+  carpal_trapezium: ['carpal_scaphoid', 'carpal_trapezoid', 'metacarpal_1', 'metacarpal_2'],
+  carpal_trapezoid: ['carpal_scaphoid', 'carpal_trapezium', 'carpal_capitate', 'metacarpal_2'],
+  carpal_capitate: ['carpal_scaphoid', 'carpal_lunate', 'carpal_trapezoid', 'carpal_hamate', 'metacarpal_2', 'metacarpal_3', 'metacarpal_4'],
+  carpal_hamate: ['carpal_lunate', 'carpal_triquetrum', 'carpal_pisiform', 'carpal_capitate', 'metacarpal_4', 'metacarpal_5'],
+  metacarpal_1: ['carpal_trapezium', 'hand_phalanx_proximal'],
+  metacarpal_2: ['carpal_trapezoid', 'carpal_trapezium', 'carpal_capitate', 'hand_phalanx_proximal'],
+  metacarpal_3: ['carpal_capitate', 'metacarpal_2', 'metacarpal_4', 'hand_phalanx_proximal'],
+  metacarpal_4: ['carpal_capitate', 'carpal_hamate', 'metacarpal_3', 'metacarpal_5', 'hand_phalanx_proximal'],
+  metacarpal_5: ['carpal_hamate', 'metacarpal_4', 'hand_phalanx_proximal'],
+  hand_phalanx_proximal: ['metacarpal_1', 'metacarpal_2', 'metacarpal_3', 'metacarpal_4', 'metacarpal_5', 'hand_phalanx_middle', 'hand_phalanx_distal'],
+  hand_phalanx_middle: ['hand_phalanx_proximal', 'hand_phalanx_distal'],
+  hand_phalanx_distal: ['hand_phalanx_middle', 'hand_phalanx_proximal'],
+  pelvis_coxal: ['sacrum', 'lumbar_l4', 'lumbar_l5', 'femur'],
   femur: ['pelvis_coxal', 'patella', 'tibia'],
   patella: ['femur', 'tibia'],
   tibia: ['femur', 'patella', 'fibula', 'tarsal_talus'],
   fibula: ['tibia', 'tarsal_talus'],
   tarsal_talus: ['tibia', 'fibula', 'tarsal_calcaneus', 'tarsal_navicular'],
   tarsal_calcaneus: ['tarsal_talus', 'tarsal_cuboid', 'tarsal_navicular'],
-  tarsal_navicular: ['tarsal_talus', 'tarsal_cuneiforms', 'tarsal_cuboid'],
-  tarsal_cuboid: ['tarsal_calcaneus', 'tarsal_navicular', 'tarsal_cuneiforms', 'metatarsals'],
-  tarsal_cuneiforms: ['tarsal_navicular', 'tarsal_cuboid', 'metatarsals'],
-  metatarsals: ['tarsal_cuneiforms', 'tarsal_cuboid', 'foot_phalanges'],
-  foot_phalanges: ['metatarsals'],
+  tarsal_navicular: ['tarsal_talus', 'tarsal_cuneiform_medial', 'tarsal_cuneiform_intermediate', 'tarsal_cuneiform_lateral', 'tarsal_cuboid'],
+  tarsal_cuboid: ['tarsal_calcaneus', 'tarsal_navicular', 'tarsal_cuneiform_lateral', 'metatarsal_4', 'metatarsal_5'],
+  tarsal_cuneiform_medial: ['tarsal_navicular', 'tarsal_cuneiform_intermediate', 'metatarsal_1', 'metatarsal_2'],
+  tarsal_cuneiform_intermediate: ['tarsal_navicular', 'tarsal_cuneiform_medial', 'tarsal_cuneiform_lateral', 'metatarsal_2'],
+  tarsal_cuneiform_lateral: ['tarsal_navicular', 'tarsal_cuneiform_intermediate', 'tarsal_cuboid', 'metatarsal_3'],
+  metatarsal_1: ['tarsal_cuneiform_medial', 'foot_phalanx_proximal'],
+  metatarsal_2: ['tarsal_cuneiform_intermediate', 'tarsal_cuneiform_medial', 'tarsal_cuneiform_lateral', 'foot_phalanx_proximal'],
+  metatarsal_3: ['tarsal_cuneiform_lateral', 'metatarsal_2', 'metatarsal_4', 'foot_phalanx_proximal'],
+  metatarsal_4: ['tarsal_cuboid', 'metatarsal_3', 'metatarsal_5', 'foot_phalanx_proximal'],
+  metatarsal_5: ['tarsal_cuboid', 'metatarsal_4', 'foot_phalanx_proximal'],
+  foot_phalanx_proximal: ['metatarsal_1', 'metatarsal_2', 'metatarsal_3', 'metatarsal_4', 'metatarsal_5', 'foot_phalanx_middle', 'foot_phalanx_distal'],
+  foot_phalanx_middle: ['foot_phalanx_proximal', 'foot_phalanx_distal'],
+  foot_phalanx_distal: ['foot_phalanx_middle', 'foot_phalanx_proximal'],
 };
-

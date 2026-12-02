@@ -4,8 +4,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { BONE_MAP, REGIONS, type BoneRegionId } from '../data/bonesData';
 import { createProceduralTextures, type BoneTextureSet } from './boneTextures';
-import { buildHumanSkeleton, type SkeletonRig } from './skeletonBuilder';
+import { buildHumanSkeleton, type BoneSide, type SkeletonRig } from './skeletonBuilder';
 
+export type { BoneSide };
 export type VisualStyleMode = 'natural' | 'regional' | 'xray';
 export type AnimationMode = 'idle' | 'breathing' | 'articulation' | 'gait';
 export type NavigationMode = 'rotate' | 'pan';
@@ -26,8 +27,8 @@ export interface ScreenAnchor {
 }
 
 export interface SceneCallbacks {
-  onSelectBone: (boneId: string | null) => void;
-  onHoverBone: (boneId: string | null) => void;
+  onSelectBone: (boneId: string | null, side?: BoneSide) => void;
+  onHoverBone: (boneId: string | null, side?: BoneSide) => void;
   onProjectedAnchor?: (anchor: ScreenAnchor | null) => void;
   onContextLost?: (lost: boolean) => void;
 }
@@ -77,7 +78,9 @@ export class SkeletonSceneManager {
   private lastHoverRaycast = 0;
 
   private selectedBoneId: string | null = null;
+  private selectedBoneSide: BoneSide | null = null;
   private hoveredBoneId: string | null = null;
+  private hoveredBoneSide: BoneSide | null = null;
   private hiddenBoneIds = new Set<string>();
   private visualMode: VisualStyleMode = 'natural';
   private isolateSelected = false;
@@ -305,15 +308,16 @@ export class SkeletonSceneManager {
 
     if (hits.length > 0) {
       const boneId = hits[0].object.userData.boneId as string | undefined;
+      const side = (hits[0].object.userData.side as BoneSide | undefined) ?? 'midline';
       if (boneId) {
         const camDist = this.camera.position.distanceTo(this.controls.target);
-        this.setSelectedBone(boneId, camDist > 1.55);
-        this.callbacks.onSelectBone(boneId);
+        this.setSelectedBone(boneId, camDist > 1.55, side);
+        this.callbacks.onSelectBone(boneId, side);
         return;
       }
     }
     if (this.selectedBoneId && !this.isolateSelected) {
-      this.setSelectedBone(null, false);
+      this.setSelectedBone(null, false, null);
       this.callbacks.onSelectBone(null);
     }
   };
@@ -326,9 +330,10 @@ export class SkeletonSceneManager {
       .filter((h) => h.object.visible);
     if (hits.length > 0) {
       const boneId = hits[0].object.userData.boneId as string | undefined;
+      const side = (hits[0].object.userData.side as BoneSide | undefined) ?? 'midline';
       if (boneId) {
-        this.setSelectedBone(boneId, true);
-        this.callbacks.onSelectBone(boneId);
+        this.setSelectedBone(boneId, true, side);
+        this.callbacks.onSelectBone(boneId, side);
       }
     }
   };
@@ -346,11 +351,13 @@ export class SkeletonSceneManager {
       .filter((h) => h.object.visible);
 
     const nextHover = hits.length > 0 ? ((hits[0].object.userData.boneId as string) ?? null) : null;
-    if (nextHover !== this.hoveredBoneId) {
+    const nextSide = hits.length > 0 ? ((hits[0].object.userData.side as BoneSide | undefined) ?? 'midline') : null;
+    if (nextHover !== this.hoveredBoneId || nextSide !== this.hoveredBoneSide) {
       this.hoveredBoneId = nextHover;
+      this.hoveredBoneSide = nextSide;
       this.renderer.domElement.style.cursor = nextHover ? 'pointer' : this.navigationMode === 'pan' ? 'move' : 'grab';
       this.applyVisibilityAndAppearance();
-      this.callbacks.onHoverBone(nextHover);
+      this.callbacks.onHoverBone(nextHover, nextSide ?? undefined);
       this.requestRender();
     }
   };
@@ -380,8 +387,14 @@ export class SkeletonSceneManager {
       return { radius: 0.25, found: false };
     }
 
+    const sideFiltered =
+      this.selectedBoneSide && this.selectedBoneSide !== 'midline'
+        ? meshes.filter((m) => m.userData.side === this.selectedBoneSide)
+        : meshes;
+    const targetMeshes = sideFiltered.length > 0 ? sideFiltered : meshes;
+
     _box.makeEmpty();
-    for (const m of meshes) {
+    for (const m of targetMeshes) {
       _subBox.setFromObject(m);
       if (!_subBox.isEmpty()) {
         _box.union(_subBox);
@@ -445,8 +458,9 @@ export class SkeletonSceneManager {
     this.requestRender();
   }
 
-  public setSelectedBone(boneId: string | null, focusCamera = true) {
+  public setSelectedBone(boneId: string | null, focusCamera = true, side: BoneSide | null = null) {
     this.selectedBoneId = boneId;
+    this.selectedBoneSide = boneId ? side : null;
     if (!boneId && this.isolateSelected) {
       this.isolateSelected = false;
     }

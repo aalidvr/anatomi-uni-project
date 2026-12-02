@@ -15,6 +15,8 @@ export interface SculptedBoneOptions {
   deltoidRidge?: boolean;
   lineaAspera?: boolean;
   patellarGroove?: boolean;
+  ungualTuft?: boolean;
+  fifthMetatarsalBase?: boolean;
 }
 
 export interface VertexColorOptions {
@@ -147,6 +149,8 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
     deltoidRidge = false,
     lineaAspera = false,
     patellarGroove = false,
+    ungualTuft = false,
+    fifthMetatarsalBase = false,
   } = opts;
 
   const geo = new THREE.CylinderGeometry(1, 1, length, radialSegments, heightSegments, false);
@@ -180,6 +184,19 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
       const posteriorFossa = z < 0 ? 1.38 : patellarGroove ? 0.95 : 0.72;
       condyleFlat *= 1 - distWeight * 0.4 * centerPinch * posteriorFossa;
       condyleWide *= 1 + distWeight * 0.22 * Math.abs(Math.cos(angle));
+    }
+
+    // Spatulate ungual tuberosity on distal phalanges
+    if (ungualTuft && t < -0.68) {
+      const tuftWeight = THREE.MathUtils.smoothstep(-t, 0.68, 1.0);
+      condyleWide *= 1 + tuftWeight * 0.42;
+      condyleFlat *= 1 - tuftWeight * 0.35;
+    }
+
+    // Prominent lateral styloid tuberosity on 5th metatarsal base (Jones fracture landmark)
+    if (fifthMetatarsalBase && t > 0.62) {
+      const baseWeight = THREE.MathUtils.smoothstep(t, 0.62, 1.0);
+      condyleWide *= 1 + baseWeight * 0.48 * Math.pow(Math.abs(Math.cos(angle)), 2);
     }
 
     // Triangular tibial shaft with sharp S-curved anterior crest + flat medial surface
@@ -603,19 +620,41 @@ export function createRibArcGeometry(
 ): { boneGeo: THREE.BufferGeometry; cartilageGeo: THREE.BufferGeometry | null } {
   const tLevel = (ribIndex - 1) / 11;
   const widthProfile = Math.sin(Math.pow(tLevel, 0.72) * Math.PI * 0.88 + 0.35);
-  const halfWidth = 0.072 + widthProfile * 0.084;
-  const slopeDrop = 0.018 + tLevel * 0.052;
+  const halfWidth =
+    ribIndex === 1
+      ? 0.072
+      : ribIndex === 2
+      ? 0.098
+      : ribIndex === 12
+      ? 0.094
+      : 0.074 + widthProfile * 0.086;
+  const slopeDrop =
+    ribIndex === 1
+      ? 0.012
+      : ribIndex === 2
+      ? 0.021
+      : 0.019 + tLevel * 0.054;
 
+  const isFirst = ribIndex === 1;
+  const isSecond = ribIndex === 2;
   const isFloating = ribIndex >= 11;
   const isFalse = ribIndex >= 8 && ribIndex <= 10;
 
   const p0 = new THREE.Vector3(side * 0.014, 0.002, -0.055);
-  const p1 = new THREE.Vector3(side * (halfWidth * 0.54), -slopeDrop * 0.16, -0.078);
-  const p2 = new THREE.Vector3(side * halfWidth, -slopeDrop * 0.56, -0.008);
+  const p1 = new THREE.Vector3(
+    side * (halfWidth * (isFirst ? 0.62 : 0.54)),
+    -slopeDrop * (isFirst ? 0.12 : 0.17),
+    isFirst ? -0.066 : -0.079,
+  );
+  const p2 = new THREE.Vector3(
+    side * halfWidth,
+    -slopeDrop * (isFirst ? 0.52 : 0.56),
+    isFirst ? -0.002 : -0.008,
+  );
   const p3 = new THREE.Vector3(
-    side * (halfWidth * (isFloating ? 0.76 : 0.72)),
-    -slopeDrop * (isFloating ? 0.95 : 0.92),
-    isFloating ? 0.025 - (ribIndex - 10) * 0.024 : 0.068,
+    side * (halfWidth * (ribIndex === 12 ? 0.68 : isFloating ? 0.76 : 0.72)),
+    -slopeDrop * (isFloating ? 0.96 : 0.92),
+    ribIndex === 12 ? -0.008 : ribIndex === 11 ? 0.025 : isFirst ? 0.064 : 0.068,
   );
 
   const bonePoints = isFloating
@@ -625,25 +664,48 @@ export function createRibArcGeometry(
         p1,
         p2,
         p3,
-        new THREE.Vector3(side * (halfWidth * 0.42), -slopeDrop * 1.05, 0.092),
+        new THREE.Vector3(
+          side * (halfWidth * (isFirst ? 0.34 : 0.42)),
+          -slopeDrop * (isFirst ? 1.0 : 1.05),
+          isFirst ? 0.088 : 0.092,
+        ),
       ];
 
   const boneGeo = createVariableTubeGeometry(
     bonePoints,
-    36,
-    12,
+    38,
+    14,
     (t, angle) => {
       const headBump = Math.exp(-t * 20) * 0.0022;
-      const tubercle = Math.exp(-Math.pow((t - 0.14) * 16, 2)) * 0.0015;
-      const taper = isFloating ? 1 - t * 0.45 : 0.92 + Math.sin(t * Math.PI) * 0.14;
-      const groove = Math.sin(angle) < -0.35 && Math.cos(angle) < 0 ? 0.8 : 1.0;
+      const tubercle = !isFloating ? Math.exp(-Math.pow((t - 0.14) * 16, 2)) * 0.0016 : 0;
+
+      if (isFirst) {
+        // Rib 1: uniquely broad flat superior-inferior surfaces + scalene tubercle
+        const scalene = Math.exp(-Math.pow((t - 0.56) * 18, 2)) * 0.0018;
+        return {
+          rx: 0.0078 + headBump + tubercle + scalene,
+          ry: 0.0029 + headBump * 0.5,
+        };
+      }
+      if (isSecond) {
+        // Rib 2: transitional oblique flattening + serratus tuberosity
+        const serratus = Math.exp(-Math.pow((t - 0.48) * 14, 2)) * 0.0014;
+        return {
+          rx: 0.0054 + headBump + tubercle + serratus,
+          ry: 0.0046 + headBump * 0.6,
+        };
+      }
+
+      const taper = isFloating ? 1 - t * (ribIndex === 12 ? 0.58 : 0.45) : 0.92 + Math.sin(t * Math.PI) * 0.15;
+      const groove = !isFloating && Math.sin(angle) < -0.35 && Math.cos(angle) < 0 ? 0.78 : 1.0;
+      const widthScale = ribIndex >= 10 ? 0.84 : 1.0;
       return {
-        rx: (0.0033 * taper + headBump + tubercle) * groove,
-        ry: 0.0075 * taper + headBump,
+        rx: (0.0033 * taper + headBump + tubercle) * groove * widthScale,
+        ry: (0.0076 * taper + headBump) * widthScale,
       };
     },
     false,
-    { aoAxis: 'radial-inward', aoRadius: 0.12, aoStrength: 0.2, seed: ribIndex + (side === 1 ? 0 : 20) },
+    { aoAxis: 'radial-inward', aoRadius: 0.12, aoStrength: 0.22, seed: ribIndex * 3 + (side === 1 ? 0 : 20) },
   );
 
   if (isFloating) {
@@ -654,8 +716,8 @@ export function createRibArcGeometry(
   const sternalY = isFalse
     ? -slopeDrop * 0.25 + (ribIndex - 7) * 0.018
     : -slopeDrop * 0.88;
-  const sternalZ = isFalse ? 0.095 : 0.106;
-  const sternalX = side * (isFalse ? 0.036 + (ribIndex - 7) * 0.014 : 0.016);
+  const sternalZ = isFalse ? 0.095 : isFirst ? 0.102 : 0.106;
+  const sternalX = side * (isFalse ? 0.036 + (ribIndex - 7) * 0.014 : isFirst ? 0.02 : 0.016);
 
   const cartMid = new THREE.Vector3(
     (boneEnd.x + sternalX) * 0.5,
@@ -667,20 +729,25 @@ export function createRibArcGeometry(
     [boneEnd, cartMid, new THREE.Vector3(sternalX, sternalY, sternalZ)],
     14,
     10,
-    () => ({ rx: 0.0032, ry: 0.0058 }),
+    () => ({ rx: isFirst ? 0.0044 : 0.0032, ry: isFirst ? 0.0038 : 0.0058 }),
   );
 
   return { boneGeo, cartilageGeo };
 }
 
 /**
- * Creates a sculpted anatomical vertebra with kidney-shaped body, raised cortical endplate rims,
- * pedicle/lamina arch, articular facet pillars, transverse processes, and anatomically angled spinous process.
+ * Creates an anatomically sculpted vertebra with level-specific distinctions:
+ * - C1 Atlas ring, C2 Axis dens
+ * - C3–C6 bifid (double-pronged) spinous process
+ * - C7 Vertebra Prominens long horizontal spinous process
+ * - T1–T12 progressive thoracic downward spinous overlap & costal facet tubercles
+ * - L1–L5 massive kidney-shaped bodies, hatchet spinous processes, and L5 anterior wedge
  */
 export function createVertebraMeshGroup(
   kind: 'c1' | 'c2' | 'cervical' | 'thoracic' | 'lumbar',
   scale: number,
   boneMat: THREE.Material,
+  levelNumber = 1,
 ): THREE.Group {
   const g = new THREE.Group();
 
@@ -712,17 +779,21 @@ export function createVertebraMeshGroup(
   const bPos = bodyGeo.attributes.position;
   for (let i = 0; i < bPos.count; i++) {
     const x = bPos.getX(i);
-    const y = bPos.getY(i);
+    let y = bPos.getY(i);
     const z = bPos.getZ(i);
     const yn = y / (bodyHeight * 0.5);
     const waist = 0.89 + 0.11 * Math.pow(Math.abs(yn), 1.8);
     const postIndent = z < 0 ? 0.84 : 1.0;
+    // L5 characteristic anterior wedge taller anteriorly to create lumbosacral angle
+    if (kind === 'lumbar' && levelNumber === 5 && yn > 0) {
+      y += z * 0.12;
+    }
     bPos.setXYZ(i, x * 1.15 * waist, y, z * 0.88 * waist * postIndent);
   }
   bPos.needsUpdate = true;
   g.add(
     new THREE.Mesh(
-      finalizeBoneGeometry(bodyGeo, { aoAxis: 'long-bone', aoRadius: bodyRadius, aoStrength: 0.24 }),
+      finalizeBoneGeometry(bodyGeo, { aoAxis: 'long-bone', aoRadius: bodyRadius, aoStrength: 0.24, seed: levelNumber }),
       boneMat,
     ),
   );
@@ -748,20 +819,110 @@ export function createVertebraMeshGroup(
     g.add(art);
   }
 
-  const tpWidth = bodyRadius * (kind === 'lumbar' ? 3.35 : 3.05);
-  const tpGeo = new THREE.CapsuleGeometry(bodyRadius * 0.2, tpWidth, 4, 10);
+  const tpWidthMul =
+    kind === 'lumbar'
+      ? levelNumber === 3
+        ? 3.65
+        : 3.35
+      : kind === 'thoracic' && levelNumber >= 11
+      ? 2.4
+      : 3.05;
+  const tpGeo = new THREE.CapsuleGeometry(bodyRadius * 0.2, bodyRadius * tpWidthMul, 4, 10);
   tpGeo.rotateZ(Math.PI / 2);
   const tp = new THREE.Mesh(finalizeBoneGeometry(tpGeo), boneMat);
   tp.position.set(0, 0.001, -bodyRadius * 1.08);
   g.add(tp);
 
-  const spLen = kind === 'thoracic' ? 0.03 * scale : kind === 'lumbar' ? 0.023 * scale : 0.019 * scale;
-  const spGeo = new THREE.CapsuleGeometry(bodyRadius * 0.2, spLen, 4, 10);
-  spGeo.scale(0.65, 1, 1.3);
-  spGeo.rotateX(kind === 'thoracic' ? Math.PI * 0.32 : Math.PI * 0.46);
-  const sp = new THREE.Mesh(finalizeBoneGeometry(spGeo), boneMat);
-  sp.position.set(0, kind === 'thoracic' ? -0.009 : -0.002, -bodyRadius * 1.58 - spLen * 0.35);
-  g.add(sp);
+  // Level-accurate Spinous Process
+  if (kind === 'cervical' && levelNumber >= 3 && levelNumber <= 6) {
+    // Bifid (double-pronged) cervical spinous process for C3–C6
+    for (const s of [-1, 1]) {
+      const prongGeo = new THREE.CapsuleGeometry(bodyRadius * 0.16, 0.017 * scale, 4, 8);
+      prongGeo.rotateX(Math.PI * 0.45);
+      prongGeo.rotateY(s * 0.14);
+      const prong = new THREE.Mesh(finalizeBoneGeometry(prongGeo), boneMat);
+      prong.position.set(s * 0.0028, -0.001, -bodyRadius * 1.48 - 0.006);
+      g.add(prong);
+    }
+  } else {
+    const isC7 = kind === 'cervical' && levelNumber === 7;
+    const isMidThoracic = kind === 'thoracic' && levelNumber >= 5 && levelNumber <= 8;
+    const isLowerThoracic = kind === 'thoracic' && levelNumber >= 10;
+
+    const spLen = isC7
+      ? 0.029 * scale
+      : kind === 'thoracic'
+      ? (isMidThoracic ? 0.034 : isLowerThoracic ? 0.024 : 0.029) * scale
+      : kind === 'lumbar'
+      ? 0.023 * scale
+      : 0.019 * scale;
+
+    const spRotX = isC7
+      ? Math.PI * 0.48
+      : kind === 'thoracic'
+      ? isMidThoracic
+        ? Math.PI * 0.24
+        : isLowerThoracic
+        ? Math.PI * 0.42
+        : Math.PI * 0.31
+      : Math.PI * 0.47;
+
+    const spDropY = kind === 'thoracic' ? (isMidThoracic ? -0.012 : isLowerThoracic ? -0.005 : -0.009) : -0.002;
+    const spGeo = new THREE.CapsuleGeometry(bodyRadius * 0.2, spLen, 4, 10);
+    if (kind === 'lumbar') {
+      spGeo.scale(0.55, 1.4, 1.35);
+    } else {
+      spGeo.scale(0.65, 1, 1.3);
+    }
+    spGeo.rotateX(spRotX);
+    const sp = new THREE.Mesh(finalizeBoneGeometry(spGeo), boneMat);
+    sp.position.set(0, spDropY, -bodyRadius * 1.56 - spLen * 0.35);
+    g.add(sp);
+  }
+
+  return g;
+}
+
+/**
+ * Distinct anatomical middle ear ossicle geometries:
+ * - Malleus (hammer head + manubrium handle)
+ * - Incus (anvil body + short and long crura)
+ * - Stapes (head + arched crura + oval footplate)
+ */
+export function createAuditoryOssicleGroup(
+  kind: 'malleus' | 'incus' | 'stapes',
+  side: 1 | -1,
+  boneMat: THREE.Material,
+): THREE.Group {
+  const g = new THREE.Group();
+
+  if (kind === 'malleus') {
+    const head = new THREE.Mesh(finalizeBoneGeometry(new THREE.SphereGeometry(0.0022, 10, 10)), boneMat);
+    head.position.set(0, 0.0022, 0);
+    const handle = new THREE.Mesh(finalizeBoneGeometry(new THREE.CapsuleGeometry(0.0008, 0.0044, 4, 8)), boneMat);
+    handle.position.set(side * 0.0008, -0.0014, 0.0006);
+    handle.rotation.z = side * 0.28;
+    g.add(head, handle);
+  } else if (kind === 'incus') {
+    const bodyGeo = new THREE.SphereGeometry(0.0021, 10, 10);
+    bodyGeo.scale(0.85, 1.15, 1.1);
+    const body = new THREE.Mesh(finalizeBoneGeometry(bodyGeo), boneMat);
+    body.position.set(0, 0.0018, 0);
+    const longCrus = new THREE.Mesh(finalizeBoneGeometry(new THREE.CapsuleGeometry(0.00075, 0.004, 4, 8)), boneMat);
+    longCrus.position.set(-side * 0.0012, -0.0012, -0.0004);
+    longCrus.rotation.z = -side * 0.2;
+    g.add(body, longCrus);
+  } else {
+    const archGeo = new THREE.TorusGeometry(0.0019, 0.00055, 6, 12, Math.PI);
+    archGeo.rotateZ(-side * Math.PI * 0.5);
+    const arch = new THREE.Mesh(finalizeBoneGeometry(archGeo), boneMat);
+    const footplateGeo = new THREE.CylinderGeometry(0.0018, 0.0018, 0.0006, 12);
+    footplateGeo.rotateZ(Math.PI / 2);
+    footplateGeo.scale(1, 0.72, 1.18);
+    const footplate = new THREE.Mesh(finalizeBoneGeometry(footplateGeo), boneMat);
+    footplate.position.set(-side * 0.0017, 0, 0);
+    g.add(arch, footplate);
+  }
 
   return g;
 }

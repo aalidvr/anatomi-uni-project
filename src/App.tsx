@@ -9,6 +9,7 @@ import {
   EyeOff,
   GraduationCap,
   Layers,
+  Maximize2,
   Move,
   Rotate3d,
   RotateCcw,
@@ -349,7 +350,7 @@ export default function App() {
     : 0;
 
   return (
-    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#0B111A] select-none">
+    <main className="fixed inset-0 w-full h-full overflow-hidden bg-[#0B111A] select-none">
       {/* Isolated WebGL Mount Container */}
       <div
         ref={canvasMountRef}
@@ -411,15 +412,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Vertical Pan + Rotate/Pan Mode + Zoom Edge Rail (Works on Mouse & Touch) */}
+      {/* Vertical Pan + Rotate/Pan Mode + Zoom + Reset Edge Rail (Tucked clear on mobile & desktop) */}
       {!presentationMode && (
-        <div className="fixed left-2.5 md:left-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 pointer-events-auto">
+        <div className="fixed left-2 bottom-[106px] md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-4 z-20 flex flex-col gap-1 md:gap-1.5 pointer-events-auto">
           <button
             type="button"
             onClick={() => handlePanStep(0, 1)}
             title="حرکت اسکلت به بالا"
             aria-label="حرکت دوربین به بالا"
-            className="w-11 h-11 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
+            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
           >
             <ArrowUp className="w-4 h-4" />
           </button>
@@ -428,7 +429,7 @@ export default function App() {
             onClick={() => handlePanStep(0, -1)}
             title="حرکت اسکلت به پایین"
             aria-label="حرکت دوربین به پایین"
-            className="w-11 h-11 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
+            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
           >
             <ArrowDown className="w-4 h-4" />
           </button>
@@ -437,7 +438,7 @@ export default function App() {
             onClick={() => handleChangeNavigationMode(navigationMode === 'rotate' ? 'pan' : 'rotate')}
             title={navigationMode === 'rotate' ? 'حالت فعلی: چرخش (تغییر به بالا/پایین)' : 'حالت فعلی: جابجایی (تغییر به چرخش)'}
             aria-label="تغییر حالت لمس بین چرخش و جابجایی"
-            className={`w-11 h-11 md:w-10 md:h-10 rounded-xl border flex items-center justify-center shadow-lg cursor-pointer ${
+            className={`w-9 h-9 md:w-10 md:h-10 rounded-xl border flex items-center justify-center shadow-lg cursor-pointer ${
               navigationMode === 'pan'
                 ? 'bg-teal-400 border-teal-300 text-slate-950'
                 : 'bg-[#101826]/95 border-slate-700/80 text-slate-200 hover:text-teal-300'
@@ -450,7 +451,7 @@ export default function App() {
             onClick={() => handleZoom('in')}
             title="بزرگ‌نمایی"
             aria-label="بزرگ‌نمایی"
-            className="w-11 h-11 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
+            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -459,9 +460,18 @@ export default function App() {
             onClick={() => handleZoom('out')}
             title="کوچک‌نمایی"
             aria-label="کوچک‌نمایی"
-            className="w-11 h-11 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
+            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
           >
             <ZoomOut className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleResetCamera}
+            title="بازگشت به نمای کامل اسکلت"
+            aria-label="بازگشت به نمای کامل اسکلت"
+            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-teal-300 hover:border-teal-400 flex items-center justify-center shadow-lg cursor-pointer"
+          >
+            <Maximize2 className="w-4 h-4" />
           </button>
           {hiddenBoneIds.length > 0 && (
             <button
@@ -469,7 +479,7 @@ export default function App() {
               onClick={handleRestoreAllBones}
               title={`بازگردانی ${hiddenBoneIds.length} استخوان حذف‌شده`}
               aria-label="بازگردانی استخوان‌های مخفی"
-              className="w-11 h-11 md:w-10 md:h-10 rounded-xl bg-amber-400 text-slate-950 border border-amber-300 flex flex-col items-center justify-center shadow-lg cursor-pointer"
+              className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-amber-400 text-slate-950 border border-amber-300 flex flex-col items-center justify-center shadow-lg cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="font-mono-num text-[10px] font-bold leading-none mt-0.5">{hiddenBoneIds.length}</span>
@@ -493,69 +503,82 @@ export default function App() {
       )}
 
       {/* Interactive Floating 3D Callout Anchor on Selected Bone */}
-      {selectedBone && projectedAnchor && projectedAnchor.visible && !isolateSelected && (
-        <div
-          className="fixed z-20 pointer-events-auto transition-transform duration-75"
-          style={{
-            left: `${projectedAnchor.x}px`,
-            top: `${projectedAnchor.y}px`,
-            transform: 'translate(-50%, calc(-100% - 14px))',
-          }}
-        >
-          <div className="px-3 py-2 rounded-xl bg-[#0F1724]/95 border border-teal-400/75 shadow-2xl text-center space-y-1.5 max-w-[280px]">
-            <div>
-              <p className="text-xs font-bold text-white truncate">
-                {selectedBone.persianName}
-                {formatSideFa(selectedBoneSide)}
-              </p>
-              <p className="font-latin text-[11px] text-teal-300 truncate">
-                {selectedBone.latinName}
-                {formatSideLatin(selectedBoneSide)}
-              </p>
-            </div>
-            {!presentationMode && (
-              <div className="flex items-center justify-center gap-1 pt-1 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={handleToggleIsolate}
-                  className="min-h-[30px] px-2 py-1 rounded-md bg-teal-400 text-slate-950 text-[10px] font-semibold hover:bg-teal-300 flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <Eye className="w-3 h-3" />
-                  <span>تکی</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleHideBone(selectedBone.id)}
-                  className="min-h-[30px] px-2 py-1 rounded-md bg-rose-950/70 border border-rose-500/40 text-rose-200 text-[10px] font-medium hover:bg-rose-900 flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <EyeOff className="w-3 h-3" />
-                  <span>حذف</span>
-                </button>
-                {availableNeighborCount > 0 && (
+      {selectedBone && projectedAnchor && projectedAnchor.visible && !isolateSelected && (() => {
+        const placeBelow = projectedAnchor.y < 168;
+        return (
+          <div
+            className="fixed z-20 pointer-events-auto transition-transform duration-75"
+            style={{
+              left: `clamp(142px, ${projectedAnchor.x}px, calc(100vw - 142px))`,
+              top: `${projectedAnchor.y}px`,
+              transform: placeBelow ? 'translate(-50%, 14px)' : 'translate(-50%, calc(-100% - 14px))',
+            }}
+          >
+            {placeBelow && (
+              <>
+                <div className="mx-auto w-2 h-2 rounded-full bg-teal-400 border border-[#0B111A] pointer-events-none" />
+                <div className="mx-auto w-0.5 h-3 bg-teal-400/80 pointer-events-none" />
+              </>
+            )}
+            <div className="px-3 py-2 rounded-xl bg-[#0F1724]/95 border border-teal-400/75 shadow-2xl text-center space-y-1.5 max-w-[280px]">
+              <div>
+                <p className="text-xs font-bold text-white truncate">
+                  {selectedBone.persianName}
+                  {formatSideFa(selectedBoneSide)}
+                </p>
+                <p className="font-latin text-[11px] text-teal-300 truncate">
+                  {selectedBone.latinName}
+                  {formatSideLatin(selectedBoneSide)}
+                </p>
+              </div>
+              {!presentationMode && (
+                <div className="flex items-center justify-center gap-1 pt-1 border-t border-slate-800">
                   <button
                     type="button"
-                    onClick={() => handleHideNeighbors(selectedBone.id)}
-                    className="min-h-[30px] px-2 py-1 rounded-md bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[10px] font-medium hover:bg-amber-900 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    onClick={handleToggleIsolate}
+                    className="min-h-[30px] px-2 py-1 rounded-md bg-teal-400 text-slate-950 text-[10px] font-semibold hover:bg-teal-300 flex items-center gap-1 whitespace-nowrap cursor-pointer"
                   >
-                    <Layers className="w-3 h-3" />
-                    <span>حذف کنارش</span>
+                    <Eye className="w-3 h-3" />
+                    <span>تکی</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('inspector')}
-                  className="md:hidden min-h-[30px] px-2 py-1 rounded-md bg-slate-800 text-slate-200 text-[10px] font-medium flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <BookOpen className="w-3 h-3" />
-                  <span>جزئیات</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleHideBone(selectedBone.id)}
+                    className="min-h-[30px] px-2 py-1 rounded-md bg-rose-950/70 border border-rose-500/40 text-rose-200 text-[10px] font-medium hover:bg-rose-900 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  >
+                    <EyeOff className="w-3 h-3" />
+                    <span>حذف</span>
+                  </button>
+                  {availableNeighborCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleHideNeighbors(selectedBone.id)}
+                      className="min-h-[30px] px-2 py-1 rounded-md bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[10px] font-medium hover:bg-amber-900 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    >
+                      <Layers className="w-3 h-3" />
+                      <span>حذف کنارش</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('inspector')}
+                    className="md:hidden min-h-[30px] px-2 py-1 rounded-md bg-slate-800 text-slate-200 text-[10px] font-medium flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    <span>جزئیات</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            {!placeBelow && (
+              <>
+                <div className="mx-auto w-0.5 h-3 bg-teal-400/80 pointer-events-none" />
+                <div className="mx-auto w-2 h-2 rounded-full bg-teal-400 border border-[#0B111A] pointer-events-none" />
+              </>
             )}
           </div>
-          <div className="mx-auto w-0.5 h-3 bg-teal-400/80 pointer-events-none" />
-          <div className="mx-auto w-2 h-2 rounded-full bg-teal-400 border border-[#0B111A] pointer-events-none" />
-        </div>
-      )}
+        );
+      })()}
 
       {/* Side Inspector / Atlas / Workshop / Quiz Drawer (Desktop Sidebar / Mobile Bottom Sheet) */}
       {!presentationMode && (
@@ -588,16 +611,12 @@ export default function App() {
         />
       )}
 
-      {/* Friendly Quick-Start Guide Strip (Shown only when idle before first bone selection) */}
-      {!presentationMode && !selectedBone && activeTab === null && showQuickGuide && (
-        <div
-          className={`fixed left-1/2 -translate-x-1/2 z-20 max-w-[92vw] pointer-events-auto transition-all ${
-            dockCollapsed ? 'bottom-[104px] md:bottom-[58px]' : 'bottom-[310px] md:bottom-[166px]'
-          }`}
-        >
-          <div className="px-3 py-2 rounded-xl bg-[#101826]/95 border border-teal-500/40 shadow-xl flex flex-wrap items-center justify-center gap-2 text-xs">
-            <span className="text-slate-200 whitespace-nowrap">
-              برای شروع روی یک استخوان ضربه بزنید یا:
+      {/* Friendly Quick-Start Guide Strip (Compact & non-occluding on desktop & mobile) */}
+      {!presentationMode && !selectedBone && activeTab === null && showQuickGuide && dockCollapsed && (
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-[102px] md:bottom-[58px] z-20 max-w-[92vw] pointer-events-auto">
+          <div className="px-2.5 py-1.5 rounded-xl bg-[#101826]/95 border border-teal-500/40 shadow-xl flex items-center justify-center gap-1.5 text-[11px]">
+            <span className="hidden sm:inline text-slate-200 whitespace-nowrap">
+              برای شروع روی استخوان ضربه بزنید:
             </span>
             <button
               type="button"
@@ -605,10 +624,10 @@ export default function App() {
                 setShowQuickGuide(false);
                 setActiveTab('landmarks');
               }}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-teal-400 text-slate-950 text-[11px] font-semibold hover:bg-teal-300 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              className="min-h-[30px] px-2 py-1 rounded-lg bg-teal-400 text-slate-950 text-[11px] font-semibold hover:bg-teal-300 flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <Stethoscope className="w-3.5 h-3.5" />
-              <span>لندمارک‌های بالینی پرستاری</span>
+              <Stethoscope className="w-3 h-3" />
+              <span>لندمارک‌های پرستاری</span>
             </button>
             <button
               type="button"
@@ -616,15 +635,15 @@ export default function App() {
                 setShowQuickGuide(false);
                 setActiveTab('atlas');
               }}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#0B111A] border border-slate-700 text-slate-200 text-[11px] font-medium hover:border-teal-400 whitespace-nowrap cursor-pointer"
+              className="min-h-[30px] px-2 py-1 rounded-lg bg-[#0B111A] border border-slate-700 text-slate-200 text-[11px] font-medium hover:border-teal-400 whitespace-nowrap cursor-pointer"
             >
-              فهرست ۲۰۶ استخوان
+              ۲۰۶ استخوان
             </button>
             <button
               type="button"
               onClick={() => setShowQuickGuide(false)}
               aria-label="بستن راهنما"
-              className="min-w-[30px] min-h-[30px] flex items-center justify-center rounded-md text-slate-400 hover:text-white cursor-pointer"
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-md text-slate-400 hover:text-white cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

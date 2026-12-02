@@ -125,7 +125,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       {/* Main Dock Container */}
       <div
         className={`w-full pointer-events-auto rounded-xl bg-[#101826]/95 border border-slate-700/70 shadow-2xl transition-all duration-200 overflow-hidden ${
-          collapsed ? 'max-h-0 opacity-0 border-transparent pointer-events-none' : 'max-h-[300px] opacity-100 p-2.5 md:p-3'
+          collapsed
+            ? 'max-h-0 opacity-0 border-transparent pointer-events-none'
+            : 'max-h-[245px] md:max-h-[300px] opacity-100 p-2 md:p-3 overflow-y-auto anatomy-scroll'
         }`}
       >
         {/* Top Control Strip */}

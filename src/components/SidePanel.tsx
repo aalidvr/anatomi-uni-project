@@ -149,7 +149,9 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   return (
     <aside
       aria-label="پنل اطلاعات استخوان‌شناسی"
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[72dvh] rounded-t-2xl pb-safe md:inset-x-auto md:top-[84px] md:right-4 md:bottom-auto md:w-[412px] md:max-h-[calc(100dvh-210px)] md:rounded-xl flex flex-col bg-[#101826]/95 border border-slate-700/75 shadow-2xl overflow-hidden pointer-events-auto"
+      className={`fixed inset-x-0 bottom-0 z-40 rounded-t-2xl pb-safe md:inset-x-auto md:top-[84px] md:right-4 md:bottom-auto md:w-[412px] md:max-h-[calc(100dvh-210px)] md:rounded-xl flex flex-col bg-[#101826]/95 border border-slate-700/75 shadow-2xl overflow-hidden pointer-events-auto ${
+        activeTab === 'quiz' ? 'max-h-[44dvh]' : 'max-h-[54dvh]'
+      }`}
     >
       {/* Mobile Bottom Sheet Handle */}
       <div className="md:hidden pt-2 pb-0.5 flex justify-center shrink-0">
@@ -468,6 +470,9 @@ export const SidePanel: React.FC<SidePanelProps> = ({
           onSelectBoneAndFocus={(boneId) => {
             if (hiddenBoneIds.includes(boneId)) onRestoreBone(boneId);
             onSelectBone(boneId, true);
+            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+              onClose();
+            }
           }}
         />
       )}
@@ -571,7 +576,11 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                       onClick={() => {
                         if (isHidden) onRestoreBone(bone.id);
                         onSelectBone(bone.id, true);
-                        onSelectTab('inspector');
+                        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                          onClose();
+                        } else {
+                          onSelectTab('inspector');
+                        }
                       }}
                       className="flex-1 text-right px-3 py-2.5 cursor-pointer min-w-0"
                     >
@@ -607,7 +616,11 @@ export const SidePanel: React.FC<SidePanelProps> = ({
       {activeTab === 'workshop' && (
         <WorkshopView
           onSelectBoneAndFocus={(boneId) => {
+            if (hiddenBoneIds.includes(boneId)) onRestoreBone(boneId);
             onSelectBone(boneId, true);
+            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+              onClose();
+            }
           }}
         />
       )}

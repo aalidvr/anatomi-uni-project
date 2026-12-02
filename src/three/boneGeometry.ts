@@ -17,6 +17,8 @@ export interface SculptedBoneOptions {
   patellarGroove?: boolean;
   ungualTuft?: boolean;
   fifthMetatarsalBase?: boolean;
+  tibialPlateau?: boolean;
+  radialTuberosity?: boolean;
 }
 
 export interface VertexColorOptions {
@@ -78,8 +80,8 @@ export function applyBoneVertexColors(
 
     if (aoMode === 'long-bone') {
       const t = ((y - minY) / spanY) * 2 - 1;
-      const epiWeight = Math.pow(Math.abs(t), 2.2);
-      _cTmp.lerp(_cEpi, epiWeight * 0.58);
+      const epiWeight = Math.pow(Math.abs(t), 2.0);
+      _cTmp.lerp(_cEpi, epiWeight * 0.68);
       const radial = Math.hypot(x - centerX, z - centerZ);
       const maxR = Math.max(0.004, opts.aoRadius ?? 0.02);
       const grooveAo = THREE.MathUtils.clamp(1 - radial / maxR, 0, 1) * epiWeight;
@@ -101,9 +103,9 @@ export function applyBoneVertexColors(
     }
 
     const grain = n1 + n2;
-    colors[i * 3] = THREE.MathUtils.clamp(_cTmp.r + grain, 0.62, 1.0);
-    colors[i * 3 + 1] = THREE.MathUtils.clamp(_cTmp.g + grain * 0.94, 0.59, 1.0);
-    colors[i * 3 + 2] = THREE.MathUtils.clamp(_cTmp.b + grain * 0.84, 0.54, 1.0);
+    colors[i * 3] = THREE.MathUtils.clamp(_cTmp.r + grain, 0.58, 1.0);
+    colors[i * 3 + 1] = THREE.MathUtils.clamp(_cTmp.g + grain * 0.94, 0.55, 1.0);
+    colors[i * 3 + 2] = THREE.MathUtils.clamp(_cTmp.b + grain * 0.84, 0.50, 1.0);
   }
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -118,6 +120,25 @@ export function finalizeBoneGeometry(
   if (geo.attributes.uv && geo.index) {
     try {
       geo.computeTangents();
+      const tan = geo.attributes.tangent;
+      if (tan) {
+        const arr = tan.array as Float32Array;
+        for (let i = 0; i < arr.length; i += 4) {
+          if (
+            !Number.isFinite(arr[i]) ||
+            !Number.isFinite(arr[i + 1]) ||
+            !Number.isFinite(arr[i + 2]) ||
+            !Number.isFinite(arr[i + 3]) ||
+            arr[i] * arr[i] + arr[i + 1] * arr[i + 1] + arr[i + 2] * arr[i + 2] < 1e-8
+          ) {
+            arr[i] = 1;
+            arr[i + 1] = 0;
+            arr[i + 2] = 0;
+            arr[i + 3] = 1;
+          }
+        }
+        tan.needsUpdate = true;
+      }
     } catch {
       // Ignore degenerate tangent frames
     }
@@ -125,6 +146,8 @@ export function finalizeBoneGeometry(
   if (!geo.attributes.color || colorOpts) {
     applyBoneVertexColors(geo, colorOpts);
   }
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 
@@ -142,8 +165,8 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
     bowX = 0,
     bowZ = 0,
     flarePower = 3.15,
-    radialSegments = 28,
-    heightSegments = 38,
+    radialSegments = 32,
+    heightSegments = 44,
     bicondylarDistal = false,
     anteriorCrest = false,
     deltoidRidge = false,
@@ -151,6 +174,8 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
     patellarGroove = false,
     ungualTuft = false,
     fifthMetatarsalBase = false,
+    tibialPlateau = false,
+    radialTuberosity = false,
   } = opts;
 
   const geo = new THREE.CylinderGeometry(1, 1, length, radialSegments, heightSegments, false);
@@ -181,9 +206,17 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
     if (bicondylarDistal && t < -0.64) {
       const distWeight = THREE.MathUtils.smoothstep(-t, 0.64, 1.0);
       const centerPinch = Math.exp(-Math.pow(Math.cos(angle) * 2.5, 2));
-      const posteriorFossa = z < 0 ? 1.38 : patellarGroove ? 0.95 : 0.72;
-      condyleFlat *= 1 - distWeight * 0.4 * centerPinch * posteriorFossa;
-      condyleWide *= 1 + distWeight * 0.22 * Math.abs(Math.cos(angle));
+      const posteriorFossa = z < 0 ? 1.42 : patellarGroove ? 0.98 : 0.72;
+      condyleFlat *= 1 - distWeight * 0.42 * centerPinch * posteriorFossa;
+      condyleWide *= 1 + distWeight * 0.25 * Math.abs(Math.cos(angle));
+    }
+
+    // Proximal tibial plateau condyles & subtle intercondylar groove
+    if (tibialPlateau && t > 0.66) {
+      const proxWeight = THREE.MathUtils.smoothstep(t, 0.66, 1.0);
+      const centerPinch = Math.exp(-Math.pow(Math.cos(angle) * 2.6, 2));
+      condyleWide *= 1 + proxWeight * 0.24 * Math.abs(Math.cos(angle));
+      condyleFlat *= 1 - proxWeight * 0.16 * centerPinch;
     }
 
     // Spatulate ungual tuberosity on distal phalanges
@@ -200,19 +233,23 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
     }
 
     // Triangular tibial shaft with sharp S-curved anterior crest + flat medial surface
-    let crest = 1 + 0.038 * (1 - absT) * Math.cos(angle * 3);
+    let crest = 1 + 0.042 * (1 - absT) * Math.cos(angle * 3);
     if (anteriorCrest) {
       const sCurve = Math.sin(t * 2.2) * 0.14;
       const antPeak = Math.pow(Math.max(0, Math.sin(angle - sCurve)), 3.4);
-      crest = 1 + 0.26 * (1 - absT * 0.62) * antPeak;
+      crest = 1 + 0.28 * (1 - absT * 0.62) * antPeak;
     }
     if (lineaAspera && z < 0) {
       const postPeak = Math.pow(Math.max(0, -Math.sin(angle)), 4.2);
-      crest += 0.16 * (1 - absT * 0.78) * postPeak;
+      crest += 0.19 * (1 - absT * 0.78) * postPeak;
     }
     if (deltoidRidge && t > 0.05 && t < 0.5) {
       const ridgeWeight = Math.sin(((t - 0.05) / 0.45) * Math.PI);
-      crest += 0.18 * ridgeWeight * Math.max(0, Math.cos(angle));
+      crest += 0.20 * ridgeWeight * Math.max(0, Math.cos(angle));
+    }
+    if (radialTuberosity && t > 0.56 && t < 0.80) {
+      const rtWeight = Math.sin(((t - 0.56) / 0.24) * Math.PI);
+      crest += 0.22 * rtWeight * Math.max(0, Math.sin(angle));
     }
 
     const bowFactor = 1 - t * t;
@@ -225,8 +262,8 @@ export function createLongBoneGeometry(opts: SculptedBoneOptions): THREE.BufferG
   pos.needsUpdate = true;
   return finalizeBoneGeometry(geo, {
     aoAxis: 'long-bone',
-    aoRadius: Math.max(proxRadius, distRadius) * 1.12,
-    aoStrength: 0.3,
+    aoRadius: Math.max(proxRadius, distRadius) * 1.15,
+    aoStrength: 0.34,
   });
 }
 
@@ -775,20 +812,20 @@ export function createVertebraMeshGroup(
   const bodyRadius = kind === 'lumbar' ? 0.0228 * scale : kind === 'thoracic' ? 0.0168 * scale : 0.0135 * scale;
   const bodyHeight = kind === 'lumbar' ? 0.0248 * scale : kind === 'thoracic' ? 0.0186 * scale : 0.0132 * scale;
 
-  const bodyGeo = new THREE.CylinderGeometry(bodyRadius * 1.05, bodyRadius * 1.07, bodyHeight, 26, 6);
+  const bodyGeo = new THREE.CylinderGeometry(bodyRadius * 1.06, bodyRadius * 1.08, bodyHeight, 28, 8);
   const bPos = bodyGeo.attributes.position;
   for (let i = 0; i < bPos.count; i++) {
     const x = bPos.getX(i);
     let y = bPos.getY(i);
     const z = bPos.getZ(i);
     const yn = y / (bodyHeight * 0.5);
-    const waist = 0.89 + 0.11 * Math.pow(Math.abs(yn), 1.8);
-    const postIndent = z < 0 ? 0.84 : 1.0;
+    const endplateRim = Math.abs(yn) > 0.8 ? 1.045 : 0.87 + 0.13 * Math.pow(Math.abs(yn), 1.9);
+    const postIndent = z < 0 ? 0.82 : 1.0;
     // L5 characteristic anterior wedge taller anteriorly to create lumbosacral angle
     if (kind === 'lumbar' && levelNumber === 5 && yn > 0) {
       y += z * 0.12;
     }
-    bPos.setXYZ(i, x * 1.15 * waist, y, z * 0.88 * waist * postIndent);
+    bPos.setXYZ(i, x * 1.16 * endplateRim, y, z * 0.88 * endplateRim * postIndent);
   }
   bPos.needsUpdate = true;
   g.add(
@@ -1038,11 +1075,29 @@ export function createPelvisHalfGroup(side: 1 | -1, boneMat: THREE.Material): TH
     new THREE.Vector3(0.125 * side, 0.09, 0.018),
     new THREE.Vector3(0.138 * side, 0.072, 0.036),
   ];
-  const crestGeo = createVariableTubeGeometry(crestPts, 20, 12, (t) => ({
-    rx: 0.0086 + Math.sin(t * Math.PI) * 0.0026,
+  const crestGeo = createVariableTubeGeometry(crestPts, 22, 12, (t) => ({
+    rx: 0.0086 + Math.sin(t * Math.PI) * 0.0028,
     ry: 0.0076,
   }));
   g.add(new THREE.Mesh(crestGeo, boneMat));
+
+  // ASIS (Anterior Superior Iliac Spine) & PSIS (Posterior Superior Iliac Spine) landmarks
+  const asisMesh = new THREE.Mesh(finalizeBoneGeometry(new THREE.SphereGeometry(0.0105, 12, 10)), boneMat);
+  asisMesh.scale.set(0.85, 1.1, 1.25);
+  asisMesh.position.set(0.138 * side, 0.071, 0.039);
+  g.add(asisMesh);
+
+  const psisMesh = new THREE.Mesh(finalizeBoneGeometry(new THREE.SphereGeometry(0.0095, 12, 10)), boneMat);
+  psisMesh.scale.set(0.9, 1.15, 1.2);
+  psisMesh.position.set(0.042 * side, 0.086, -0.039);
+  g.add(psisMesh);
+
+  // Ischial spine separating greater and lesser sciatic notches posteriorly
+  const ischSpine = new THREE.Mesh(finalizeBoneGeometry(new THREE.ConeGeometry(0.006, 0.016, 10)), boneMat);
+  ischSpine.rotation.x = -Math.PI * 0.45;
+  ischSpine.rotation.z = side * 0.35;
+  ischSpine.position.set(0.072 * side, -0.034, -0.028);
+  g.add(ischSpine);
 
   const acetGeo = new THREE.TorusGeometry(0.0225, 0.0078, 12, 22);
   acetGeo.rotateY(side * Math.PI * 0.42);

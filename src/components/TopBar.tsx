@@ -132,7 +132,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </header>
 
       {/* Academic Faculty Attribution Sub-bar */}
-      <div className="py-1 md:py-0 md:h-7 px-3 md:px-5 flex items-center justify-between gap-2 bg-[#090F17]/95 border-b border-slate-800/60 text-[10px] md:text-[11px] text-slate-300">
+      <div className="h-6 md:h-7 px-3 md:px-5 flex items-center justify-between gap-2 bg-[#090F17]/95 border-b border-slate-800/60 text-[10px] md:text-[11px] text-slate-300">
         <span className="truncate">
           ارائه شده توسط <strong className="font-semibold text-teal-300">استاد دولت‌شاهی</strong> عضو هیئت علمی پرستاری آزاد کاشمر
         </span>

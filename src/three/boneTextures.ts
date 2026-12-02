@@ -30,13 +30,13 @@ function valueNoise(x: number, y: number): number {
 }
 
 function fbmBone(u: number, v: number): number {
-  // Multi-octave longitudinal Haversian osteon grain + fine trabecular micro-porosity
-  const g1 = valueNoise(u * 28, v * 5.5);
-  const g2 = valueNoise(u * 62, v * 14) * 0.52;
-  const g3 = valueNoise(u * 124, v * 34) * 0.28;
-  const g4 = valueNoise(u * 12, v * 12) * 0.42;
-  const g5 = valueNoise(u * 220, v * 85) * 0.14;
-  return (g1 + g2 + g3 + g4 + g5) / 2.36;
+  // Multi-octave longitudinal Haversian osteon striations + lamellar bone bands + trabecular micro-porosity
+  const g1 = valueNoise(u * 34, v * 4.5);
+  const g2 = valueNoise(u * 76, v * 11.5) * 0.54;
+  const g3 = valueNoise(u * 148, v * 28) * 0.32;
+  const g4 = valueNoise(u * 14, v * 14) * 0.38;
+  const g5 = valueNoise(u * 260, v * 92) * 0.16;
+  return (g1 + g2 + g3 + g4 + g5) / 2.4;
 }
 
 export function createProceduralTextures(renderer: THREE.WebGLRenderer): BoneTextureSet {
@@ -52,39 +52,48 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): BoneTex
   const bCtx = boneCanvas.getContext('2d')!;
   const imgData = bCtx.createImageData(texSize, texSize);
 
+  // Pre-seed deterministic heightfield so pores produce realistic normal halos
   for (let y = 0; y < texSize; y++) {
     for (let x = 0; x < texSize; x++) {
       const u = x / texSize;
       const v = y / texSize;
       const n = fbmBone(u, v);
 
-      // Trabecular & nutrient micro-foramina pores
-      const poreRoll = hash2D(x * 0.58, y * 0.58);
-      const pore = poreRoll > 0.9945 ? -0.34 : poreRoll > 0.987 ? -0.14 : 0;
+      const poreRoll = hash2D(x * 0.54, y * 0.54);
+      const finePore = hash2D(x * 1.13 + 91, y * 1.13 + 37);
+      const pore =
+        poreRoll > 0.994
+          ? -0.38
+          : poreRoll > 0.985
+          ? -0.17
+          : finePore > 0.992
+          ? -0.11
+          : 0;
       const h = Math.max(0, Math.min(1, n + pore));
       heightField[y * texSize + x] = h;
 
-      // Authentic medical specimen cortical ivory-calcium gradation
+      // Authentic medical specimen cortical ivory-calcium gradation with subtle warm patina
+      const mineralWarmth = Math.pow(1 - h, 1.35) * 14;
       const idx = (y * texSize + x) * 4;
-      imgData.data[idx] = Math.round(220 + h * 29);
-      imgData.data[idx + 1] = Math.round(208 + h * 31);
-      imgData.data[idx + 2] = Math.round(180 + h * 31);
+      imgData.data[idx] = Math.round(218 + h * 31 - mineralWarmth * 0.35);
+      imgData.data[idx + 1] = Math.round(205 + h * 33 - mineralWarmth * 0.65);
+      imgData.data[idx + 2] = Math.round(176 + h * 34 - mineralWarmth * 1.05);
       imgData.data[idx + 3] = 255;
     }
   }
   bCtx.putImageData(imgData, 0, 0);
 
-  // Periosteal vascular nutrient grooves & subtle collagen fibers
-  for (let i = 0; i < 1600; i++) {
+  // Periosteal vascular nutrient grooves & subtle collagen fiber tracks
+  for (let i = 0; i < 2000; i++) {
     const sx = hash2D(i, 1.3) * texSize;
     const sy = hash2D(i, 7.9) * texSize;
-    const len = 18 + hash2D(i, 3.1) * 68;
-    const alpha = 0.018 + hash2D(i, 5.7) * 0.036;
-    bCtx.strokeStyle = i % 2 === 0 ? `rgba(138, 118, 86, ${alpha})` : `rgba(255, 252, 244, ${alpha})`;
-    bCtx.lineWidth = 0.75;
+    const len = 14 + hash2D(i, 3.1) * 76;
+    const alpha = 0.02 + hash2D(i, 5.7) * 0.038;
+    bCtx.strokeStyle = i % 3 === 0 ? `rgba(124, 102, 70, ${alpha})` : `rgba(255, 251, 240, ${alpha * 0.85})`;
+    bCtx.lineWidth = i % 5 === 0 ? 1.1 : 0.7;
     bCtx.beginPath();
     bCtx.moveTo(sx, sy);
-    bCtx.lineTo(sx + (hash2D(i, 9.2) - 0.5) * 4.2, sy + len);
+    bCtx.lineTo(sx + (hash2D(i, 9.2) - 0.5) * 4.8, sy + len);
     bCtx.stroke();
   }
 
@@ -97,7 +106,7 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): BoneTex
   // 2. Crisp Tangent-Space Normal Map & Calibrated Roughness Map
   const normalData = new Uint8Array(texSize * texSize * 4);
   const roughData = new Uint8Array(texSize * texSize * 4);
-  const strength = 3.4;
+  const strength = 4.35;
 
   for (let y = 0; y < texSize; y++) {
     const ym = (y - 1 + texSize) % texSize;
@@ -123,8 +132,9 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): BoneTex
       normalData[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
       normalData[idx + 3] = 255;
 
+      // Dense cortical ridges are slightly smoother (satiny); recessed trabecular pores are more matte
       const h = heightField[y * texSize + x];
-      const roughByte = Math.round((0.36 + (1 - h) * 0.28) * 255);
+      const roughByte = Math.round(THREE.MathUtils.clamp(0.32 + (1 - h) * 0.36, 0.25, 0.85) * 255);
       roughData[idx] = roughByte;
       roughData[idx + 1] = roughByte;
       roughData[idx + 2] = roughByte;
@@ -135,12 +145,18 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): BoneTex
   const boneNormalMap = new THREE.DataTexture(normalData, texSize, texSize, THREE.RGBAFormat);
   boneNormalMap.wrapS = THREE.RepeatWrapping;
   boneNormalMap.wrapT = THREE.RepeatWrapping;
+  boneNormalMap.generateMipmaps = true;
+  boneNormalMap.minFilter = THREE.LinearMipmapLinearFilter;
+  boneNormalMap.magFilter = THREE.LinearFilter;
   boneNormalMap.anisotropy = maxAnisotropy;
   boneNormalMap.needsUpdate = true;
 
   const boneRoughnessMap = new THREE.DataTexture(roughData, texSize, texSize, THREE.RGBAFormat);
   boneRoughnessMap.wrapS = THREE.RepeatWrapping;
   boneRoughnessMap.wrapT = THREE.RepeatWrapping;
+  boneRoughnessMap.generateMipmaps = true;
+  boneRoughnessMap.minFilter = THREE.LinearMipmapLinearFilter;
+  boneRoughnessMap.magFilter = THREE.LinearFilter;
   boneRoughnessMap.anisotropy = maxAnisotropy;
   boneRoughnessMap.needsUpdate = true;
 

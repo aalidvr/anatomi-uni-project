@@ -151,6 +151,185 @@ export function finalizeBoneGeometry(
   return geo;
 }
 
+const _mVec = new THREE.Vector3();
+const _mNormMat = new THREE.Matrix3();
+const _identityMat4 = new THREE.Matrix4();
+
+/**
+ * Merges multiple meshes that share the same material into a single BufferGeometry Mesh,
+ * preserving local transforms, normals, UVs, vertex colors, and tangents while drastically
+ * reducing WebGL draw calls on mobile GPUs.
+ */
+export function mergeMeshesToSingleMesh(meshes: THREE.Mesh[], material: THREE.Material): THREE.Mesh {
+  if (meshes.length === 1) {
+    const single = meshes[0];
+    single.updateMatrix();
+    const g = single.geometry.clone();
+    if (!single.matrix.equals(_identityMat4)) {
+      g.applyMatrix4(single.matrix);
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+    }
+    single.geometry.dispose();
+    return new THREE.Mesh(g, material);
+  }
+
+  let totalVertices = 0;
+  let totalIndices = 0;
+  let anyHasTangent = false;
+
+  for (const m of meshes) {
+    m.updateMatrix();
+    const pos = m.geometry.attributes.position;
+    if (!pos) continue;
+    totalVertices += pos.count;
+    totalIndices += m.geometry.index ? m.geometry.index.count : pos.count;
+    if (m.geometry.attributes.tangent) {
+      anyHasTangent = true;
+    }
+  }
+
+  const positions = new Float32Array(totalVertices * 3);
+  const normals = new Float32Array(totalVertices * 3);
+  const uvs = new Float32Array(totalVertices * 2);
+  const colors = new Float32Array(totalVertices * 3);
+  const tangents = anyHasTangent ? new Float32Array(totalVertices * 4) : null;
+  const IndexArray = totalVertices > 65535 ? Uint32Array : Uint16Array;
+  const indices = new IndexArray(totalIndices);
+
+  let vOffset = 0;
+  let iOffset = 0;
+
+  for (const m of meshes) {
+    const geo = m.geometry;
+    const posAttr = geo.attributes.position;
+    if (!posAttr) continue;
+
+    if (!geo.attributes.normal) {
+      geo.computeVertexNormals();
+    }
+    const normAttr = geo.attributes.normal;
+    const uvAttr = geo.attributes.uv;
+    const colorAttr = geo.attributes.color;
+    const tanAttr = geo.attributes.tangent;
+
+    _mNormMat.getNormalMatrix(m.matrix);
+    const vCount = posAttr.count;
+
+    for (let i = 0; i < vCount; i++) {
+      const dst3 = (vOffset + i) * 3;
+      const dst2 = (vOffset + i) * 2;
+
+      _mVec.fromBufferAttribute(posAttr, i).applyMatrix4(m.matrix);
+      positions[dst3] = _mVec.x;
+      positions[dst3 + 1] = _mVec.y;
+      positions[dst3 + 2] = _mVec.z;
+
+      if (normAttr) {
+        _mVec.fromBufferAttribute(normAttr, i).applyMatrix3(_mNormMat);
+        const len = _mVec.length();
+        if (len > 1e-6) {
+          _mVec.divideScalar(len);
+        } else {
+          _mVec.set(0, 1, 0);
+        }
+        normals[dst3] = _mVec.x;
+        normals[dst3 + 1] = _mVec.y;
+        normals[dst3 + 2] = _mVec.z;
+      } else {
+        normals[dst3] = 0;
+        normals[dst3 + 1] = 1;
+        normals[dst3 + 2] = 0;
+      }
+
+      if (uvAttr) {
+        uvs[dst2] = uvAttr.getX(i);
+        uvs[dst2 + 1] = uvAttr.getY(i);
+      }
+
+      if (colorAttr) {
+        colors[dst3] = colorAttr.getX(i);
+        colors[dst3 + 1] = colorAttr.getY(i);
+        colors[dst3 + 2] = colorAttr.getZ(i);
+      } else {
+        colors[dst3] = 1;
+        colors[dst3 + 1] = 1;
+        colors[dst3 + 2] = 1;
+      }
+
+      if (tangents) {
+        const dst4 = (vOffset + i) * 4;
+        if (tanAttr) {
+          _mVec.set(tanAttr.getX(i), tanAttr.getY(i), tanAttr.getZ(i)).applyMatrix3(_mNormMat);
+          const len = _mVec.length();
+          if (len > 1e-5 && Number.isFinite(len)) {
+            _mVec.divideScalar(len);
+            tangents[dst4] = _mVec.x;
+            tangents[dst4 + 1] = _mVec.y;
+            tangents[dst4 + 2] = _mVec.z;
+            tangents[dst4 + 3] = Number.isFinite(tanAttr.getW(i)) ? tanAttr.getW(i) : 1;
+          } else {
+            tangents[dst4] = 1;
+            tangents[dst4 + 1] = 0;
+            tangents[dst4 + 2] = 0;
+            tangents[dst4 + 3] = 1;
+          }
+        } else {
+          tangents[dst4] = 1;
+          tangents[dst4 + 1] = 0;
+          tangents[dst4 + 2] = 0;
+          tangents[dst4 + 3] = 1;
+        }
+      }
+    }
+
+    if (geo.index) {
+      const idxAttr = geo.index;
+      for (let k = 0; k < idxAttr.count; k++) {
+        indices[iOffset++] = vOffset + idxAttr.getX(k);
+      }
+    } else {
+      for (let k = 0; k < vCount; k++) {
+        indices[iOffset++] = vOffset + k;
+      }
+    }
+
+    vOffset += vCount;
+    geo.dispose();
+  }
+
+  const mergedGeo = new THREE.BufferGeometry();
+  mergedGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  mergedGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  mergedGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  if (tangents) {
+    mergedGeo.setAttribute('tangent', new THREE.BufferAttribute(tangents, 4));
+  }
+  mergedGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+  mergedGeo.computeBoundingBox();
+  mergedGeo.computeBoundingSphere();
+  return new THREE.Mesh(mergedGeo, material);
+}
+
+/**
+ * Replaces all child meshes of a group sharing `material` with a single merged mesh.
+ */
+export function mergeGroupSingleMaterial(group: THREE.Group, material: THREE.Material): THREE.Group {
+  const meshes: THREE.Mesh[] = [];
+  group.children.forEach((child) => {
+    if ((child as THREE.Mesh).isMesh && (child as THREE.Mesh).material === material) {
+      meshes.push(child as THREE.Mesh);
+    }
+  });
+  if (meshes.length <= 1) return group;
+  for (const m of meshes) {
+    group.remove(m);
+  }
+  group.add(mergeMeshesToSingleMesh(meshes, material));
+  return group;
+}
+
 /**
  * Museum-grade sculpted long bone with organic diaphysis curvature, linea aspera / anterior crest,
  * deltoid tuberosity, metaphyseal flare, bicondylar distal epiphysis + intercondylar/olecranon fossa,
@@ -597,7 +776,7 @@ export function createMandibleGroup(boneMat: THREE.Material): THREE.Group {
   }
   ramusGeoRaw.dispose();
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**
@@ -806,7 +985,7 @@ export function createVertebraMeshGroup(
     const tp = new THREE.Mesh(finalizeBoneGeometry(tpGeo), boneMat);
     tp.position.set(0, 0, -0.002);
     g.add(tp);
-    return g;
+    return mergeGroupSingleMaterial(g, boneMat);
   }
 
   const bodyRadius = kind === 'lumbar' ? 0.0228 * scale : kind === 'thoracic' ? 0.0168 * scale : 0.0135 * scale;
@@ -917,7 +1096,7 @@ export function createVertebraMeshGroup(
     g.add(sp);
   }
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**
@@ -961,7 +1140,7 @@ export function createAuditoryOssicleGroup(
     g.add(arch, footplate);
   }
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**
@@ -1026,7 +1205,7 @@ export function createScapulaGroup(side: 1 | -1, boneMat: THREE.Material): THREE
   }));
   g.add(new THREE.Mesh(corGeo, boneMat));
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**
@@ -1122,7 +1301,7 @@ export function createPelvisHalfGroup(side: 1 | -1, boneMat: THREE.Material): TH
   }));
   g.add(new THREE.Mesh(pubisIschiumGeo, boneMat));
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**
@@ -1182,7 +1361,7 @@ export function createSternumGroup(boneMat: THREE.Material): THREE.Group {
   xiph.position.set(0, -0.08, 0.014);
   g.add(xiph);
 
-  return g;
+  return mergeGroupSingleMaterial(g, boneMat);
 }
 
 /**

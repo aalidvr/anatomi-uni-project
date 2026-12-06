@@ -31,6 +31,7 @@ export interface SceneCallbacks {
   onHoverBone: (boneId: string | null, side?: BoneSide) => void;
   onProjectedAnchor?: (anchor: ScreenAnchor | null) => void;
   onContextLost?: (lost: boolean) => void;
+  onReady?: () => void;
 }
 
 // Reusable math scratch objects (Zero GC in render loop)
@@ -122,6 +123,9 @@ export class SkeletonSceneManager {
   private container: HTMLElement;
   private callbacks: SceneCallbacks;
   private isSoftwareGl: boolean;
+  private isMobileProfile: boolean;
+  private readyNotified = false;
+  private lastAppliedXray = false;
 
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -182,6 +186,7 @@ export class SkeletonSceneManager {
     this.lastViewportH = height;
     const isNarrowOrCoarse =
       width < 768 || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches);
+    this.isMobileProfile = Boolean(isNarrowOrCoarse);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
@@ -190,7 +195,9 @@ export class SkeletonSceneManager {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobileProfile ? 1.5 : 2),
+    );
     this.renderer.setSize(width, height, true);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -287,8 +294,8 @@ export class SkeletonSceneManager {
       this.scene.add(softboxCool);
     }
 
-    this.textures = createProceduralTextures(this.renderer);
-    this.skeleton = buildHumanSkeleton(this.textures);
+    this.textures = createProceduralTextures(this.renderer, { lowPower: this.isMobileProfile });
+    this.skeleton = buildHumanSkeleton(this.textures, { isMobileProfile: this.isMobileProfile });
     this.skeleton.root.position.y = -0.015;
     this.scene.add(this.skeleton.root);
 
@@ -395,6 +402,7 @@ export class SkeletonSceneManager {
     dom.addEventListener('webglcontextlost', this.handleContextLost);
     dom.addEventListener('webglcontextrestored', this.handleContextRestored);
     window.addEventListener('resize', this.onWindowResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.handleResize());
       this.resizeObserver.observe(this.container);
@@ -410,9 +418,25 @@ export class SkeletonSceneManager {
     dom.removeEventListener('webglcontextlost', this.handleContextLost);
     dom.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('resize', this.onWindowResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
   }
+
+  private handleVisibilityChange = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.frameId);
+      clearTimeout(this.frameId);
+      this.frameId = 0;
+    } else if (!this.disposed) {
+      this.clock.getDelta();
+      if (this.hasActiveMotion()) {
+        this.startLoop();
+      } else {
+        this.requestRender();
+      }
+    }
+  };
 
   private onWindowResize = () => {
     this.handleResize();
@@ -518,7 +542,9 @@ export class SkeletonSceneManager {
     const aspect = width / height;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.isMobileProfile ? 1.5 : 2),
+    );
     this.renderer.setSize(width, height, true);
 
     if ((refitFullIfInitial || !this.hasUserMovedCamera) && !this.selectedBoneId && !this.camTransitionActive) {
@@ -792,6 +818,9 @@ export class SkeletonSceneManager {
     this.pedestalMesh.visible = !isSingleBoneMode;
     this.shadowPlane.visible = !isSingleBoneMode;
 
+    const xrayChanged = isXray !== this.lastAppliedXray;
+    this.lastAppliedXray = isXray;
+
     // 2. Update PBR materials
     this.skeleton.materialsByBoneId.forEach((mat, boneId) => {
       const isSelected = boneId === this.selectedBoneId;
@@ -819,9 +848,9 @@ export class SkeletonSceneManager {
         mat.normalScale.set(1.35, 1.35);
         mat.roughnessMap = this.textures.boneRoughnessMap;
         mat.vertexColors = true;
-        mat.sheen = isSelected ? (isSingleBoneMode ? 0.36 : 0.72) : isHovered ? 0.48 : 0.24;
+        mat.sheen = this.isMobileProfile ? 0 : isSelected ? (isSingleBoneMode ? 0.36 : 0.72) : isHovered ? 0.48 : 0.24;
         mat.sheenColor.setHex(isSelected ? 0x5eead4 : isHovered ? 0xfbbf24 : 0xfff1d6);
-        mat.clearcoat = 0.24;
+        mat.clearcoat = this.isMobileProfile ? 0 : 0.24;
         mat.clearcoatRoughness = 0.38;
         if (realismUniform) realismUniform.value = isRegional ? 0.55 : 1.0;
         const baseColor = isRegional
@@ -844,18 +873,22 @@ export class SkeletonSceneManager {
           mat.emissiveIntensity = 0;
         }
       }
-      mat.needsUpdate = true;
+      if (xrayChanged) {
+        mat.needsUpdate = true;
+      }
     });
 
     this.skeleton.cartilageMaterial.transparent = isXray;
     this.skeleton.cartilageMaterial.opacity = isXray ? 0.18 : 1.0;
     this.skeleton.cartilageMaterial.depthWrite = !isXray;
-    this.skeleton.cartilageMaterial.clearcoat = isXray ? 0.0 : 0.72;
+    this.skeleton.cartilageMaterial.clearcoat = isXray || this.isMobileProfile ? 0.0 : 0.72;
 
     this.skeleton.teethMaterial.vertexColors = !isXray;
     this.skeleton.teethMaterial.transparent = isXray;
     this.skeleton.teethMaterial.opacity = isXray ? 0.45 : 1.0;
-    this.skeleton.teethMaterial.needsUpdate = true;
+    if (xrayChanged) {
+      this.skeleton.teethMaterial.needsUpdate = true;
+    }
 
     this.skeleton.cavityShadowMaterial.transparent = isXray;
     this.skeleton.cavityShadowMaterial.opacity = isXray ? 0.08 : 1.0;
@@ -1146,16 +1179,24 @@ export class SkeletonSceneManager {
     }
   }
 
+  private notifyReadyOnce() {
+    if (!this.readyNotified) {
+      this.readyNotified = true;
+      this.callbacks.onReady?.();
+    }
+  }
+
   private startLoop() {
     this.clock.getDelta();
     const tick = () => {
-      if (this.disposed) return;
+      if (this.disposed || document.hidden) return;
       const dt = Math.min(0.05, this.clock.getDelta());
 
       if (this.hasActiveMotion()) {
         this.stepSimulation(dt);
         this.controls.update();
         this.renderer.render(this.scene, this.camera);
+        this.notifyReadyOnce();
         this.updateProjectedAnchor();
         if (this.isSoftwareGl) {
           this.afterDraw(tick);
@@ -1194,6 +1235,7 @@ export class SkeletonSceneManager {
       this.stepSimulation(dt);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
+      this.notifyReadyOnce();
       this.updateProjectedAnchor();
 
       const done = () => {

@@ -16,10 +16,15 @@ import {
   createVariableTubeGeometry,
   createVertebraMeshGroup,
   finalizeBoneGeometry,
+  mergeGroupSingleMaterial,
 } from './boneGeometry';
 import type { BoneTextureSet } from './boneTextures';
 
 export type BoneSide = 'right' | 'left' | 'midline';
+
+export interface SkeletonBuildOptions {
+  isMobileProfile?: boolean;
+}
 
 const toAnatomicalSide = (side: 1 | -1): BoneSide => (side === -1 ? 'right' : 'left');
 
@@ -76,10 +81,34 @@ const REGION_COLOR_MAP = new Map(REGIONS.map((r) => [r.id, new THREE.Color(r.col
  * Injects seamless 3D object-space cortical osteon detail, subtle trabecular variation,
  * and warm calcium subsurface wrap-lighting into MeshPhysicalMaterial while sharing one GPU shader cache key.
  */
-function enhanceBoneMaterialShader(mat: THREE.MeshPhysicalMaterial) {
+function enhanceBoneMaterialShader(mat: THREE.MeshPhysicalMaterial, isMobile: boolean) {
   const realismUniform = { value: 1.0 };
   mat.userData.uRealismStrength = realismUniform;
-  mat.customProgramCacheKey = () => 'osteon-pbr-v3';
+  mat.customProgramCacheKey = () => (isMobile ? 'osteon-pbr-mobile-v1' : 'osteon-pbr-v3');
+
+  const colorSnippet = isMobile
+    ? `#include <color_fragment>
+if (uRealismStrength > 0.01) {
+  float osteonGrain = boneNoise3(vBoneObjPos * vec3(220.0, 42.0, 220.0));
+  float mineralTone = boneNoise3(vBoneObjPos * 34.0);
+  float detailFactor = (osteonGrain * 0.65 + mineralTone * 0.35) - 0.5;
+  diffuseColor.rgb *= 1.0 + detailFactor * 0.14 * uRealismStrength;
+  vec3 warmMineral = vec3(0.93, 0.84, 0.70);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warmMineral, (1.0 - mineralTone) * 0.13 * uRealismStrength);
+}`
+    : `#include <color_fragment>
+if (uRealismStrength > 0.01) {
+  // Seamless 3D object-space cortical Haversian osteon grain & mineral micro-variation
+  float osteonGrain = boneNoise3(vBoneObjPos * vec3(260.0, 48.0, 260.0));
+  float lamellarGrain = boneNoise3(vBoneObjPos * vec3(84.0, 22.0, 84.0));
+  float microPore = boneNoise3(vBoneObjPos * 480.0);
+  float mineralTone = boneNoise3(vBoneObjPos * 34.0);
+  float detailFactor = (osteonGrain * 0.45 + lamellarGrain * 0.22 + microPore * 0.18 + mineralTone * 0.15) - 0.5;
+  diffuseColor.rgb *= 1.0 + detailFactor * 0.16 * uRealismStrength;
+  // Subtle warm hydroxyapatite & marrow patina in porous zones
+  vec3 warmMineral = vec3(0.93, 0.84, 0.70);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warmMineral, (1.0 - mineralTone) * 0.15 * uRealismStrength);
+}`;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRealismStrength = realismUniform;
@@ -120,22 +149,7 @@ float boneNoise3(vec3 x) {
   );
 }`,
       )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-if (uRealismStrength > 0.01) {
-  // Seamless 3D object-space cortical Haversian osteon grain & mineral micro-variation
-  float osteonGrain = boneNoise3(vBoneObjPos * vec3(260.0, 48.0, 260.0));
-  float lamellarGrain = boneNoise3(vBoneObjPos * vec3(84.0, 22.0, 84.0));
-  float microPore = boneNoise3(vBoneObjPos * 480.0);
-  float mineralTone = boneNoise3(vBoneObjPos * 34.0);
-  float detailFactor = (osteonGrain * 0.45 + lamellarGrain * 0.22 + microPore * 0.18 + mineralTone * 0.15) - 0.5;
-  diffuseColor.rgb *= 1.0 + detailFactor * 0.16 * uRealismStrength;
-  // Subtle warm hydroxyapatite & marrow patina in porous zones
-  vec3 warmMineral = vec3(0.93, 0.84, 0.70);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warmMineral, (1.0 - mineralTone) * 0.15 * uRealismStrength);
-}`,
-      )
+      .replace('#include <color_fragment>', colorSnippet)
       .replace(
         '#include <dithering_fragment>',
         `if (uRealismStrength > 0.01) {
@@ -150,7 +164,25 @@ if (uRealismStrength > 0.01) {
   };
 }
 
-export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
+const NO_SHADOW_DETAIL_PREFIXES = [
+  'ossicle_',
+  'carpal_',
+  'hand_phalanx_',
+  'foot_phalanx_',
+  'metacarpal_',
+  'metatarsal_',
+  'tarsal_navicular',
+  'tarsal_cuboid',
+  'tarsal_cuneiform',
+  'hyoid',
+  'coccyx',
+];
+
+export function buildHumanSkeleton(
+  textures: BoneTextureSet,
+  options: SkeletonBuildOptions = {},
+): SkeletonRig {
+  const isMobile = Boolean(options.isMobileProfile);
   const root = new THREE.Group();
   const selectableMeshes: THREE.Mesh[] = [];
   const meshesByBoneId = new Map<string, THREE.Mesh[]>();
@@ -164,9 +196,9 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     color: 0xbdd7e7,
     roughness: 0.32,
     metalness: 0.01,
-    clearcoat: 0.72,
+    clearcoat: isMobile ? 0 : 0.72,
     clearcoatRoughness: 0.16,
-    sheen: 0.35,
+    sheen: isMobile ? 0 : 0.35,
     sheenRoughness: 0.4,
     sheenColor: new THREE.Color(0xe0f2fe),
   });
@@ -176,7 +208,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     vertexColors: true,
     roughness: 0.14,
     metalness: 0.0,
-    clearcoat: 0.88,
+    clearcoat: isMobile ? 0 : 0.88,
     clearcoatRoughness: 0.1,
   });
 
@@ -200,14 +232,14 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
         vertexColors: true,
         roughness: 0.64,
         metalness: 0.015,
-        clearcoat: 0.24,
+        clearcoat: isMobile ? 0 : 0.24,
         clearcoatRoughness: 0.38,
         specularIntensity: 0.88,
-        sheen: 0.24,
+        sheen: isMobile ? 0 : 0.24,
         sheenRoughness: 0.65,
         sheenColor: new THREE.Color(0xfff1d6),
       });
-      enhanceBoneMaterialShader(mat);
+      enhanceBoneMaterialShader(mat, isMobile);
       mat.userData.naturalColor = new THREE.Color(0xeee7d5);
       mat.userData.regionalColor = regColor.clone().lerp(new THREE.Color(0xf4f0e6), 0.22);
       materialsByBoneId.set(boneId, mat);
@@ -222,10 +254,14 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     isSecondary = false,
     boneSide: BoneSide = 'midline',
   ) {
+    const isSmallDetailBone = NO_SHADOW_DETAIL_PREFIXES.some((p) => boneId.startsWith(p));
     obj.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
-        mesh.castShadow = true;
+        mesh.castShadow =
+          !isSmallDetailBone &&
+          mesh.material !== cavityShadowMaterial &&
+          !(isMobile && (isSecondary || mesh.material === teethMaterial));
         mesh.receiveShadow = true;
         if (!isSecondary && mesh.material !== cartilageMaterial && mesh.material !== cavityShadowMaterial) {
           mesh.userData.boneId = boneId;
@@ -299,6 +335,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     cm.position.set(0, -i * 0.012, i * 0.003);
     coccyxGroup.add(cm);
   }
+  mergeGroupSingleMaterial(coccyxGroup, getBoneMaterial('coccyx'));
   coccyxGroup.position.set(0, 0.805 - pelvisCenterY, -0.064);
   pelvisPivot.add(coccyxGroup);
   registerBoneObject(coccyxGroup, 'coccyx', new THREE.Vector3(0, -0.06, -0.13));
@@ -530,6 +567,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     const zygProcGeo = createVariableTubeGeometry(zygProcPts, 8, 8, () => ({ rx: 0.0042, ry: 0.0048 }));
     frontalGroup.add(new THREE.Mesh(zygProcGeo, getBoneMaterial('frontal')));
   }
+  mergeGroupSingleMaterial(frontalGroup, getBoneMaterial('frontal'));
   frontalGroup.position.set(0, 0.012, 0.006);
   skullGroup.add(frontalGroup);
   registerBoneObject(frontalGroup, 'frontal', new THREE.Vector3(0, 0.18, 0.14));
@@ -578,6 +616,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     occCond.position.set(side * 0.015, -0.072, -0.032);
     occGroup.add(occCond);
   }
+  mergeGroupSingleMaterial(occGroup, getBoneMaterial('occipital'));
   occGroup.position.set(0, 0.006, -0.01);
   skullGroup.add(occGroup);
   registerBoneObject(occGroup, 'occipital', new THREE.Vector3(0, 0.15, -0.15));
@@ -627,6 +666,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     const archGeo = createVariableTubeGeometry(archPts, 16, 10, () => ({ rx: 0.0034, ry: 0.0052 }));
     tempGroup.add(new THREE.Mesh(archGeo, getBoneMaterial('temporal')));
 
+    mergeGroupSingleMaterial(tempGroup, getBoneMaterial('temporal'));
     tempGroup.position.set(side * 0.064, -0.014, -0.012);
     skullGroup.add(tempGroup);
     registerBoneObject(tempGroup, 'temporal', new THREE.Vector3(side * 0.15, 0.08, -0.03), false, anatomicalSide);
@@ -659,6 +699,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     wing.position.set(side * 0.050, 0.002, 0.004);
     sphGroup.add(wing);
   }
+  mergeGroupSingleMaterial(sphGroup, getBoneMaterial('sphenoid'));
   sphGroup.position.set(0, -0.008, 0.032);
   skullGroup.add(sphGroup);
   registerBoneObject(sphGroup, 'sphenoid', new THREE.Vector3(0, 0.1, 0.05));
@@ -728,6 +769,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     const rimGeo = createVariableTubeGeometry(rimPts, 14, 10, () => ({ rx: 0.0046, ry: 0.0042 }));
     zygGroup.add(new THREE.Mesh(rimGeo, getBoneMaterial('zygomatic')));
 
+    mergeGroupSingleMaterial(zygGroup, getBoneMaterial('zygomatic'));
     zygGroup.position.set(side * 0.046, -0.028, 0.062);
     skullGroup.add(zygGroup);
     registerBoneObject(zygGroup, 'zygomatic', new THREE.Vector3(side * 0.14, 0.08, 0.15), false, anatomicalSide);
@@ -754,6 +796,8 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     tooth.rotation.y = angle;
     maxGroup.add(tooth);
   }
+  mergeGroupSingleMaterial(maxGroup, getBoneMaterial('maxilla'));
+  mergeGroupSingleMaterial(maxGroup, teethMaterial);
   maxGroup.position.set(0, -0.048, 0.062);
   skullGroup.add(maxGroup);
   registerBoneObject(maxGroup, 'maxilla', new THREE.Vector3(0, 0.06, 0.18));
@@ -776,6 +820,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     tooth.rotation.x = Math.PI;
     jawGroup.add(tooth);
   }
+  mergeGroupSingleMaterial(jawGroup, teethMaterial);
   registerBoneObject(jawGroup, 'mandible', new THREE.Vector3(0, -0.03, 0.2));
 
   // =========================================================================
@@ -836,6 +881,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     trochlea.position.set(-side * 0.001, -0.294, 0.003);
     humerusGroup.add(trochlea);
 
+    mergeGroupSingleMaterial(humerusGroup, getBoneMaterial('humerus'));
     shoulderPivot.add(humerusGroup);
     registerBoneObject(humerusGroup, 'humerus', new THREE.Vector3(side * 0.16, 0.02, 0.02), false, anatomicalSide);
 
@@ -867,6 +913,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     radStyloid.rotation.x = Math.PI;
     radStyloid.position.set(side * 0.012, -0.122, 0.002);
     radGroup.add(radStyloid);
+    mergeGroupSingleMaterial(radGroup, getBoneMaterial('radius'));
     radGroup.position.set(side * 0.014, -0.122, 0.005);
     elbowPivot.add(radGroup);
     registerBoneObject(radGroup, 'radius', new THREE.Vector3(side * 0.22, -0.02, 0.04), false, anatomicalSide);
@@ -896,6 +943,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     ulnaStyloid.position.set(-side * 0.0055, -0.127, -0.003);
     ulnaGroup.add(ulnaStyloid);
 
+    mergeGroupSingleMaterial(ulnaGroup, getBoneMaterial('ulna'));
     ulnaGroup.position.set(-side * 0.012, -0.118, -0.004);
     elbowPivot.add(ulnaGroup);
     registerBoneObject(ulnaGroup, 'ulna', new THREE.Vector3(side * 0.14, -0.02, -0.04), false, anatomicalSide);
@@ -1057,6 +1105,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     femLatEpi.position.set(side * 0.036, -0.416, 0.002);
     femurGroup.add(femLatEpi);
 
+    mergeGroupSingleMaterial(femurGroup, getBoneMaterial('femur'));
     hipPivot.add(femurGroup);
     registerBoneObject(femurGroup, 'femur', new THREE.Vector3(side * 0.14, -0.04, 0.03), false, anatomicalSide);
 
@@ -1101,6 +1150,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     medMalleolus.position.set(-side * 0.016, -0.185, 0);
     tibiaGroup.add(medMalleolus);
 
+    mergeGroupSingleMaterial(tibiaGroup, getBoneMaterial('tibia'));
     tibiaGroup.position.set(-side * 0.008, -0.198, 0.004);
     kneePivot.add(tibiaGroup);
     registerBoneObject(tibiaGroup, 'tibia', new THREE.Vector3(side * 0.06, -0.12, 0.04), false, anatomicalSide);
@@ -1118,6 +1168,7 @@ export function buildHumanSkeleton(textures: BoneTextureSet): SkeletonRig {
     latMalleolus.scale.set(0.75, 1.4, 0.95);
     latMalleolus.position.set(side * 0.004, -0.184, -0.002);
     fibGroup.add(latMalleolus);
+    mergeGroupSingleMaterial(fibGroup, getBoneMaterial('fibula'));
     fibGroup.position.set(side * 0.022, -0.205, -0.008);
     kneePivot.add(fibGroup);
     registerBoneObject(fibGroup, 'fibula', new THREE.Vector3(side * 0.17, -0.12, -0.04), false, anatomicalSide);

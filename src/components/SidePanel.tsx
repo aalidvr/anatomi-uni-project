@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Crosshair,
   Eye,
   EyeOff,
@@ -25,7 +28,7 @@ import {
   type BoneInfo,
   type BoneRegionId,
 } from '../data/bonesData';
-import { PRACTICAL_NURSING_LANDMARKS } from '../data/workshopData';
+import { NURSING_MCQ_QUESTIONS, PRACTICAL_NURSING_LANDMARKS } from '../data/workshopData';
 import type { BoneSide, BoneViewAngle } from '../three/SkeletonSceneManager';
 import { LandmarksView } from './LandmarksView';
 import type { ActivePanelTab } from './TopBar';
@@ -58,6 +61,8 @@ interface SidePanelProps {
   onHideNeighbors: (boneId: string) => void;
   onRestoreBone: (boneId: string) => void;
   onRestoreAllBones: () => void;
+  studiedBoneIds: string[];
+  onToggleStudied: (boneId: string) => void;
   quizIndex: number;
   quizResult: 'pending' | 'correct' | 'wrong';
   quizLastClickedId: string | null;
@@ -84,6 +89,8 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   onHideNeighbors,
   onRestoreBone,
   onRestoreAllBones,
+  studiedBoneIds,
+  onToggleStudied,
   quizIndex,
   quizResult,
   quizLastClickedId,
@@ -94,11 +101,24 @@ export const SidePanel: React.FC<SidePanelProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [regionFilter, setRegionFilter] = useState<BoneRegionId | 'all' | 'axial' | 'appendicular'>('all');
+  const [studyFilter, setStudyFilter] = useState<'all' | 'unstudied' | 'studied'>('all');
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [showQuizHint, setShowQuizHint] = useState(false);
+
+  // Multiple-choice clinical nursing quiz state
+  const [quizSubMode, setQuizSubMode] = useState<'3d' | 'mcq'>('3d');
+  const [mcqIndex, setMcqIndex] = useState(0);
+  const [mcqSelectedOpt, setMcqSelectedOpt] = useState<number | null>(null);
+  const [mcqScore, setMcqScore] = useState(0);
+  const [mcqAnsweredCount, setMcqAnsweredCount] = useState(0);
+
+  const studiedSet = useMemo(() => new Set(studiedBoneIds), [studiedBoneIds]);
 
   const filteredBones = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return BONES_CATALOG.filter((b) => {
+      if (studyFilter === 'studied' && !studiedSet.has(b.id)) return false;
+      if (studyFilter === 'unstudied' && studiedSet.has(b.id)) return false;
       if (regionFilter === 'axial' && b.division !== 'axial') return false;
       if (regionFilter === 'appendicular' && b.division !== 'appendicular') return false;
       if (
@@ -117,7 +137,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         b.regionLabel.toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, regionFilter]);
+  }, [searchQuery, regionFilter, studyFilter, studiedSet]);
 
   if (!activeTab) return null;
 
@@ -146,20 +166,34 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   const currentQuestion = NURSING_QUIZ_QUESTIONS[quizIndex];
   const wrongClickedBone = quizLastClickedId ? BONE_MAP[quizLastClickedId] : null;
 
+  const isSelectedStudied = selectedBone ? studiedSet.has(selectedBone.id) : false;
+  const currentMcq = NURSING_MCQ_QUESTIONS[mcqIndex];
+
   return (
     <aside
       aria-label="پنل اطلاعات استخوان‌شناسی"
-      className={`fixed inset-x-0 bottom-0 z-40 rounded-t-2xl pb-safe md:inset-x-auto md:top-[84px] md:right-4 md:bottom-auto md:w-[412px] md:max-h-[calc(100dvh-210px)] md:rounded-xl flex flex-col bg-[#101826]/95 border border-slate-700/75 shadow-2xl overflow-hidden pointer-events-auto ${
-        activeTab === 'quiz' ? 'max-h-[44dvh]' : 'max-h-[54dvh]'
+      className={`fixed inset-x-0 bottom-0 z-40 rounded-t-2xl pb-safe md:inset-x-auto md:top-[84px] md:right-4 md:bottom-auto md:w-[412px] md:max-h-[calc(100dvh-210px)] md:rounded-xl flex flex-col bg-[#101826]/95 border border-slate-700/75 shadow-2xl overflow-hidden pointer-events-auto transition-[max-height] duration-200 ${
+        mobileExpanded
+          ? 'max-h-[82dvh]'
+          : activeTab === 'quiz' && quizSubMode === '3d'
+          ? 'max-h-[44dvh]'
+          : 'max-h-[54dvh]'
       }`}
     >
       {/* Mobile Bottom Sheet Handle */}
-      <div className="md:hidden pt-2 pb-0.5 flex justify-center shrink-0">
-        <span className="w-10 h-1 rounded-full bg-slate-600/80" aria-hidden="true" />
+      <div className="md:hidden pt-1.5 pb-0.5 flex justify-center shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileExpanded((e) => !e)}
+          aria-label={mobileExpanded ? 'کاهش ارتفاع پنل' : 'افزایش ارتفاع پنل'}
+          className="px-6 py-1 flex items-center justify-center cursor-pointer"
+        >
+          <span className="w-10 h-1 rounded-full bg-slate-600/80" aria-hidden="true" />
+        </button>
       </div>
 
       {/* Panel Header */}
-      <div className="px-3.5 py-2 border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3.5 py-2 border-b border-slate-800/90 flex items-center justify-between gap-1.5 shrink-0">
         <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#0B111A] border border-slate-800/80 overflow-x-auto anatomy-scroll">
           <button
             type="button"
@@ -208,14 +242,24 @@ export const SidePanel: React.FC<SidePanelProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="بستن پنل"
-          className="min-w-[40px] min-h-[40px] md:min-w-[32px] md:min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileExpanded((e) => !e)}
+            aria-label={mobileExpanded ? 'کوچک کردن پنل' : 'بزرگ کردن پنل'}
+            className="md:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-teal-300 hover:bg-slate-800/80 transition-colors cursor-pointer"
+          >
+            {mobileExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن پنل"
+            className="min-w-[38px] min-h-[38px] md:min-w-[32px] md:min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* ======================== TAB 1: BONE INSPECTOR ======================== */}
@@ -260,12 +304,26 @@ export const SidePanel: React.FC<SidePanelProps> = ({
           {selectedBone ? (
             <div className="space-y-4">
               <div>
-                <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                  <span>{selectedBone.division === 'axial' ? 'اسکلت محوری' : 'اسکلت ضمیمه‌ای'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedBone.regionLabel}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">{selectedBone.countInBody} عدد</span>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <span>{selectedBone.division === 'axial' ? 'اسکلت محوری' : 'اسکلت ضمیمه‌ای'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedBone.regionLabel}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-num">{selectedBone.countInBody} عدد</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onToggleStudied(selectedBone.id)}
+                    className={`min-h-[28px] px-2.5 py-0.5 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                      isSelectedStudied
+                        ? 'bg-emerald-500/20 border border-emerald-400/60 text-emerald-300'
+                        : 'bg-[#0B111A] border border-slate-700 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
+                    }`}
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>{isSelectedStudied ? 'مرور شد' : 'نشان مرور'}</span>
+                  </button>
                 </div>
 
                 <h2 className="text-base md:text-lg font-bold text-slate-100 leading-snug">
@@ -482,8 +540,16 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         <div className="flex-1 flex flex-col min-h-0">
           <div className="p-3.5 border-b border-slate-800/80 space-y-2.5 shrink-0">
             <div className="flex items-center justify-between text-xs text-slate-400 gap-2">
-              <span>مجموع استخوان‌های انسان</span>
-              <span className="font-mono-num text-teal-300 font-semibold">{TOTAL_BONE_COUNT} استخوان</span>
+              <span>مجموع استخوان‌های انسان: {TOTAL_BONE_COUNT}</span>
+              <span className="font-mono-num text-emerald-300 font-semibold">
+                مرور: {studiedBoneIds.length} / {BONES_CATALOG.length}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+              <div
+                className="h-full bg-emerald-400 transition-all duration-300"
+                style={{ width: `${Math.round((studiedBoneIds.length / BONES_CATALOG.length) * 100)}%` }}
+              />
             </div>
 
             {hiddenBoneIds.length > 0 && (
@@ -497,15 +563,37 @@ export const SidePanel: React.FC<SidePanelProps> = ({
               </button>
             )}
 
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجو به فارسی، لاتین (مثل Femur)..."
-                className="w-full pr-9 pl-3 py-2.5 md:py-2 rounded-lg bg-[#0B111A] border border-slate-800 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-teal-400"
-              />
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="جستجو به فارسی، لاتین (مثل Femur)..."
+                  className="w-full pr-9 pl-3 py-2 rounded-lg bg-[#0B111A] border border-slate-800 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-teal-400"
+                />
+              </div>
+              <div className="flex items-center p-0.5 rounded-lg bg-[#0B111A] border border-slate-800 shrink-0">
+                {(
+                  [
+                    { id: 'all', label: 'همه' },
+                    { id: 'unstudied', label: 'نخوانده' },
+                    { id: 'studied', label: 'مرور' },
+                  ] as const
+                ).map((sf) => (
+                  <button
+                    key={sf.id}
+                    type="button"
+                    onClick={() => setStudyFilter(sf.id)}
+                    className={`min-h-[30px] px-2 py-1 rounded text-[10px] font-medium cursor-pointer ${
+                      studyFilter === sf.id ? 'bg-slate-800 text-emerald-300' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {sf.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 anatomy-scroll">
@@ -562,6 +650,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
               filteredBones.map((bone) => {
                 const isSelected = selectedBone?.id === bone.id;
                 const isHidden = hiddenBoneIds.includes(bone.id);
+                const isStudied = studiedSet.has(bone.id);
                 return (
                   <div
                     key={bone.id}
@@ -573,6 +662,17 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                   >
                     <button
                       type="button"
+                      onClick={() => onToggleStudied(bone.id)}
+                      title={isStudied ? 'حذف نشان مرور' : 'علامت‌گذاری به عنوان مرور شده'}
+                      aria-label={isStudied ? 'حذف نشان مرور' : 'نشان مرور'}
+                      className={`min-w-[34px] min-h-[38px] flex items-center justify-center rounded-lg cursor-pointer shrink-0 ${
+                        isStudied ? 'text-emerald-400' : 'text-slate-600 hover:text-emerald-300'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         if (isHidden) onRestoreBone(bone.id);
                         onSelectBone(bone.id, true);
@@ -582,7 +682,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                           onSelectTab('inspector');
                         }
                       }}
-                      className="flex-1 text-right px-3 py-2.5 cursor-pointer min-w-0"
+                      className="flex-1 text-right px-2 py-2.5 cursor-pointer min-w-0"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className={`text-xs font-semibold truncate ${isHidden ? 'text-slate-500 line-through' : 'text-slate-100'}`}>
@@ -600,7 +700,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                       onClick={() => (isHidden ? onRestoreBone(bone.id) : onHideBone(bone.id))}
                       title={isHidden ? 'نمایش دوباره' : 'حذف از صحنه'}
                       aria-label={isHidden ? `نمایش ${bone.persianName}` : `حذف ${bone.persianName}`}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
+                      className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
                     >
                       {isHidden ? <Eye className="w-4 h-4 text-amber-300" /> : <EyeOff className="w-4 h-4" />}
                     </button>
@@ -625,85 +725,226 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         />
       )}
 
-      {/* ======================== TAB 4: INTERACTIVE 3D NURSING QUIZ ======================== */}
+      {/* ======================== TAB 4: NURSING QUIZ (3D INTERACTIVE + CLINICAL MCQ) ======================== */}
       {activeTab === 'quiz' && (
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 anatomy-scroll">
-          <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
-            <span>آزمون بالینی روی اسکلت سه‌بعدی</span>
-            <span className="font-mono-num text-teal-300 font-semibold">
-              امتیاز: {quizScore} / {quizAnsweredCount} · سؤال {quizIndex + 1} از {NURSING_QUIZ_QUESTIONS.length}
-            </span>
+        <div className="flex-1 overflow-y-auto p-3.5 md:p-4 space-y-3.5 anatomy-scroll">
+          {/* Sub-mode switcher */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0B111A] border border-slate-800/90">
+            <button
+              type="button"
+              onClick={() => setQuizSubMode('3d')}
+              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                quizSubMode === '3d' ? 'bg-teal-400 text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              آزمون ۳بعدی روی اسکلت
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuizSubMode('mcq')}
+              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                quizSubMode === 'mcq' ? 'bg-teal-400 text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              تست چندگزینه‌ای بالینی
+            </button>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-sm font-medium text-slate-100 leading-7">{currentQuestion.question}</p>
-
-            {quizResult === 'pending' && (
-              <p className="text-xs text-teal-300 bg-teal-950/40 border border-teal-500/30 rounded-lg px-3 py-2">
-                مستقیماً روی استخوان مورد نظر در اسکلت سه‌بعدی ضربه بزنید.
-              </p>
-            )}
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowQuizHint((prev) => !prev)}
-                className="min-h-[36px] text-xs text-slate-400 hover:text-teal-300 flex items-center gap-1.5 cursor-pointer"
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>{showQuizHint ? 'مخفی‌سازی راهنما' : 'نمایش راهنمای بالینی'}</span>
-              </button>
-              {showQuizHint && (
-                <p className="mt-1.5 text-xs text-amber-200 bg-amber-950/30 border border-amber-500/30 rounded-lg p-2.5 leading-5">
-                  {currentQuestion.hint}
-                </p>
-              )}
-            </div>
-
-            {quizResult === 'correct' && (
-              <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/40 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>پاسخ صحیح است</span>
-                </div>
-                <p className="text-xs leading-6 text-slate-200">{currentQuestion.clinicalRationale}</p>
+          {quizSubMode === '3d' ? (
+            <>
+              <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
+                <span>انتخاب مستقیم استخوان</span>
+                <span className="font-mono-num text-teal-300 font-semibold">
+                  امتیاز: {quizScore} / {quizAnsweredCount} · سؤال {quizIndex + 1} از {NURSING_QUIZ_QUESTIONS.length}
+                </span>
               </div>
-            )}
 
-            {quizResult === 'wrong' && (
-              <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/40 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>
-                    انتخاب نادرست ({wrongClickedBone ? wrongClickedBone.persianName : 'نامشخص'}) — دوباره تلاش کنید
-                  </span>
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-slate-100 leading-7">{currentQuestion.question}</p>
+
+                {quizResult === 'pending' && (
+                  <p className="text-xs text-teal-300 bg-teal-950/40 border border-teal-500/30 rounded-lg px-3 py-2">
+                    مستقیماً روی استخوان مورد نظر در اسکلت سه‌بعدی ضربه بزنید.
+                  </p>
+                )}
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuizHint((prev) => !prev)}
+                    className="min-h-[36px] text-xs text-slate-400 hover:text-teal-300 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>{showQuizHint ? 'مخفی‌سازی راهنما' : 'نمایش راهنمای بالینی'}</span>
+                  </button>
+                  {showQuizHint && (
+                    <p className="mt-1.5 text-xs text-amber-200 bg-amber-950/30 border border-amber-500/30 rounded-lg p-2.5 leading-5">
+                      {currentQuestion.hint}
+                    </p>
+                  )}
+                </div>
+
+                {quizResult === 'correct' && (
+                  <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/40 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>پاسخ صحیح است</span>
+                    </div>
+                    <p className="text-xs leading-6 text-slate-200">{currentQuestion.clinicalRationale}</p>
+                  </div>
+                )}
+
+                {quizResult === 'wrong' && (
+                  <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/40 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>
+                        انتخاب نادرست ({wrongClickedBone ? wrongClickedBone.persianName : 'نامشخص'}) — دوباره تلاش کنید
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuizHint(false);
+                      onNextQuizQuestion();
+                    }}
+                    className="min-h-[42px] flex-1 px-4 py-2 rounded-lg bg-teal-400 text-slate-950 text-xs font-semibold hover:bg-teal-300 transition-colors cursor-pointer"
+                  >
+                    {quizIndex + 1 >= NURSING_QUIZ_QUESTIONS.length ? 'سؤال اول' : 'سؤال بعدی'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuizHint(false);
+                      onResetQuiz();
+                    }}
+                    className="min-h-[42px] px-3 py-2 rounded-lg bg-[#0B111A] border border-slate-800 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    شروع مجدد
+                  </button>
                 </div>
               </div>
-            )}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
+                <span>آزمون تستی پرستاری بالینی</span>
+                <span className="font-mono-num text-teal-300 font-semibold">
+                  نمره: {mcqScore} / {mcqAnsweredCount} · سؤال {mcqIndex + 1} از {NURSING_MCQ_QUESTIONS.length}
+                </span>
+              </div>
 
-            <div className="pt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowQuizHint(false);
-                  onNextQuizQuestion();
-                }}
-                className="min-h-[42px] flex-1 px-4 py-2 rounded-lg bg-teal-400 text-slate-950 text-xs font-semibold hover:bg-teal-300 transition-colors cursor-pointer"
-              >
-                {quizIndex + 1 >= NURSING_QUIZ_QUESTIONS.length ? 'سؤال اول' : 'سؤال بعدی'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowQuizHint(false);
-                  onResetQuiz();
-                }}
-                className="min-h-[42px] px-3 py-2 rounded-lg bg-[#0B111A] border border-slate-800 text-xs text-slate-300 hover:text-white cursor-pointer"
-              >
-                شروع مجدد
-              </button>
-            </div>
-          </div>
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-slate-100 leading-7">{currentMcq.question}</p>
+
+                <div className="space-y-2">
+                  {currentMcq.options.map((opt, idx) => {
+                    const isPicked = mcqSelectedOpt === idx;
+                    const isAnswered = mcqSelectedOpt !== null;
+                    const isCorrectOpt = idx === currentMcq.correctIndex;
+                    let cls =
+                      'bg-[#0B111A] border-slate-800 text-slate-200 hover:border-teal-400/70';
+                    if (isAnswered) {
+                      if (isCorrectOpt) {
+                        cls = 'bg-emerald-950/50 border-emerald-400/70 text-emerald-200 font-semibold';
+                      } else if (isPicked) {
+                        cls = 'bg-rose-950/50 border-rose-400/70 text-rose-200';
+                      } else {
+                        cls = 'bg-[#0B111A]/60 border-slate-800/60 text-slate-500';
+                      }
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => {
+                          setMcqSelectedOpt(idx);
+                          setMcqAnsweredCount((c) => c + 1);
+                          if (idx === currentMcq.correctIndex) {
+                            setMcqScore((s) => s + 1);
+                          }
+                        }}
+                        className={`w-full text-right px-3 py-2.5 rounded-lg border text-xs leading-5 transition-colors flex items-start gap-2 cursor-pointer ${cls}`}
+                      >
+                        <span className="font-mono-num text-teal-300 shrink-0">{idx + 1}.</span>
+                        <span className="flex-1">{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {mcqSelectedOpt !== null && (
+                  <div className="p-3 rounded-lg bg-[#0D1E26] border border-teal-500/35 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-xs font-semibold flex items-center gap-1 ${
+                          mcqSelectedOpt === currentMcq.correctIndex ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {mcqSelectedOpt === currentMcq.correctIndex ? (
+                          <>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>پاسخ صحیح</span>
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle className="w-4 h-4" />
+                            <span>نکته تصحیح بالینی</span>
+                          </>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hiddenBoneIds.includes(currentMcq.relatedBoneId)) {
+                            onRestoreBone(currentMcq.relatedBoneId);
+                          }
+                          onSelectBone(currentMcq.relatedBoneId, true);
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            onClose();
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-teal-400/15 border border-teal-400/50 text-teal-200 text-[11px] font-medium hover:bg-teal-400 hover:text-slate-950 transition-colors cursor-pointer"
+                      >
+                        مشاهده در مدل ۳بعدی
+                      </button>
+                    </div>
+                    <p className="text-xs leading-6 text-slate-200">{currentMcq.rationale}</p>
+                  </div>
+                )}
+
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMcqSelectedOpt(null);
+                      setMcqIndex((prev) => (prev + 1) % NURSING_MCQ_QUESTIONS.length);
+                    }}
+                    className="min-h-[42px] flex-1 px-4 py-2 rounded-lg bg-teal-400 text-slate-950 text-xs font-semibold hover:bg-teal-300 transition-colors cursor-pointer"
+                  >
+                    {mcqIndex + 1 >= NURSING_MCQ_QUESTIONS.length ? 'شروع مجدد سوالات' : 'سؤال بعدی'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMcqIndex(0);
+                      setMcqSelectedOpt(null);
+                      setMcqScore(0);
+                      setMcqAnsweredCount(0);
+                    }}
+                    className="min-h-[42px] px-3 py-2 rounded-lg bg-[#0B111A] border border-slate-800 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    ریست
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
     </aside>

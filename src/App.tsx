@@ -48,6 +48,7 @@ export default function App() {
   const [hoveredBoneSide, setHoveredBoneSide] = useState<BoneSide | null>(null);
   const [projectedAnchor, setProjectedAnchor] = useState<ScreenAnchor | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActivePanelTab>(null);
   const [presentationMode, setPresentationMode] = useState(false);
@@ -55,6 +56,18 @@ export default function App() {
   const [dockCollapsed, setDockCollapsed] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   );
+  const [studiedBoneIds, setStudiedBoneIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('osteology_studied_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((x) => typeof x === 'string');
+      }
+    } catch {
+      // Ignore storage access issues
+    }
+    return [];
+  });
 
   const [visualMode, setVisualMode] = useState<VisualStyleMode>('natural');
   const [isolateSelected, setIsolateSelected] = useState(false);
@@ -130,6 +143,9 @@ export default function App() {
       onContextLost: (lost) => {
         setContextLost(lost);
       },
+      onReady: () => {
+        setSceneReady(true);
+      },
     });
 
     sceneRef.current = manager;
@@ -139,6 +155,14 @@ export default function App() {
       sceneRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('osteology_studied_v1', JSON.stringify(studiedBoneIds));
+    } catch {
+      // Ignore storage quota / privacy errors
+    }
+  }, [studiedBoneIds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -252,6 +276,12 @@ export default function App() {
     sceneRef.current?.setHiddenBones([]);
   }, []);
 
+  const handleToggleStudied = useCallback((boneId: string) => {
+    setStudiedBoneIds((prev) =>
+      prev.includes(boneId) ? prev.filter((id) => id !== boneId) : [...prev, boneId],
+    );
+  }, []);
+
   const handleChangeNavigationMode = useCallback((mode: NavigationMode) => {
     setNavigationMode(mode);
     sceneRef.current?.setNavigationMode(mode);
@@ -358,6 +388,16 @@ export default function App() {
         aria-label="نمای سه‌بعدی تعاملی اسکلت انسان"
       />
 
+      {/* Non-blocking Initial Scene Readiness Indicator */}
+      {!sceneReady && !contextLost && (
+        <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
+          <div className="px-4 py-2.5 rounded-xl bg-[#101826]/95 border border-teal-500/40 shadow-2xl flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse" aria-hidden="true" />
+            <span className="text-xs font-medium text-slate-200">در حال آماده‌سازی مدل سه‌بعدی...</span>
+          </div>
+        </div>
+      )}
+
       {/* WebGL Context Lost Fallback */}
       {contextLost && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0B111A]/95 p-6 text-center">
@@ -412,67 +452,69 @@ export default function App() {
         </div>
       )}
 
-      {/* Vertical Pan + Rotate/Pan Mode + Zoom + Reset Edge Rail (Tucked clear on mobile & desktop) */}
+      {/* Unified Vertical Capsule Navigation Rail */}
       {!presentationMode && (
-        <div className="fixed left-2 bottom-[106px] md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-4 z-20 flex flex-col gap-1 md:gap-1.5 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => handlePanStep(0, 1)}
-            title="حرکت اسکلت به بالا"
-            aria-label="حرکت دوربین به بالا"
-            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <ArrowUp className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handlePanStep(0, -1)}
-            title="حرکت اسکلت به پایین"
-            aria-label="حرکت دوربین به پایین"
-            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 hover:border-teal-400/60 flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <ArrowDown className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleChangeNavigationMode(navigationMode === 'rotate' ? 'pan' : 'rotate')}
-            title={navigationMode === 'rotate' ? 'حالت فعلی: چرخش (تغییر به بالا/پایین)' : 'حالت فعلی: جابجایی (تغییر به چرخش)'}
-            aria-label="تغییر حالت لمس بین چرخش و جابجایی"
-            className={`w-9 h-9 md:w-10 md:h-10 rounded-xl border flex items-center justify-center shadow-lg cursor-pointer ${
-              navigationMode === 'pan'
-                ? 'bg-teal-400 border-teal-300 text-slate-950'
-                : 'bg-[#101826]/95 border-slate-700/80 text-slate-200 hover:text-teal-300'
-            }`}
-          >
-            {navigationMode === 'pan' ? <Move className="w-4 h-4" /> : <Rotate3d className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleZoom('in')}
-            title="بزرگ‌نمایی"
-            aria-label="بزرگ‌نمایی"
-            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <ZoomIn className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleZoom('out')}
-            title="کوچک‌نمایی"
-            aria-label="کوچک‌نمایی"
-            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-slate-200 hover:text-teal-300 flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <ZoomOut className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleResetCamera}
-            title="بازگشت به نمای کامل اسکلت"
-            aria-label="بازگشت به نمای کامل اسکلت"
-            className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#101826]/95 border border-slate-700/80 text-teal-300 hover:border-teal-400 flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <Maximize2 className="w-4 h-4" />
-          </button>
+        <div className="fixed left-2 bottom-[106px] md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-4 z-20 flex flex-col items-center gap-1.5 pointer-events-auto">
+          <div className="flex flex-col rounded-2xl bg-[#101826]/95 border border-slate-700/80 shadow-xl divide-y divide-slate-800/80 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => handlePanStep(0, 1)}
+              title="حرکت اسکلت به بالا"
+              aria-label="حرکت دوربین به بالا"
+              className="w-9 h-9 md:w-10 md:h-10 text-slate-200 hover:text-teal-300 hover:bg-slate-800/70 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ArrowUp className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePanStep(0, -1)}
+              title="حرکت اسکلت به پایین"
+              aria-label="حرکت دوربین به پایین"
+              className="w-9 h-9 md:w-10 md:h-10 text-slate-200 hover:text-teal-300 hover:bg-slate-800/70 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ArrowDown className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleChangeNavigationMode(navigationMode === 'rotate' ? 'pan' : 'rotate')}
+              title={navigationMode === 'rotate' ? 'حالت فعلی: چرخش (تغییر به بالا/پایین)' : 'حالت فعلی: جابجایی (تغییر به چرخش)'}
+              aria-label="تغییر حالت لمس بین چرخش و جابجایی"
+              className={`w-9 h-9 md:w-10 md:h-10 flex items-center justify-center cursor-pointer transition-colors ${
+                navigationMode === 'pan'
+                  ? 'bg-teal-400 text-slate-950'
+                  : 'text-slate-200 hover:text-teal-300 hover:bg-slate-800/70'
+              }`}
+            >
+              {navigationMode === 'pan' ? <Move className="w-4 h-4" /> : <Rotate3d className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoom('in')}
+              title="بزرگ‌نمایی"
+              aria-label="بزرگ‌نمایی"
+              className="w-9 h-9 md:w-10 md:h-10 text-slate-200 hover:text-teal-300 hover:bg-slate-800/70 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoom('out')}
+              title="کوچک‌نمایی"
+              aria-label="کوچک‌نمایی"
+              className="w-9 h-9 md:w-10 md:h-10 text-slate-200 hover:text-teal-300 hover:bg-slate-800/70 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleResetCamera}
+              title="بازگشت به نمای کامل اسکلت"
+              aria-label="بازگشت به نمای کامل اسکلت"
+              className="w-9 h-9 md:w-10 md:h-10 text-teal-300 hover:bg-slate-800/70 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
+          </div>
           {hiddenBoneIds.length > 0 && (
             <button
               type="button"
@@ -601,6 +643,8 @@ export default function App() {
           onHideNeighbors={handleHideNeighbors}
           onRestoreBone={handleRestoreBone}
           onRestoreAllBones={handleRestoreAllBones}
+          studiedBoneIds={studiedBoneIds}
+          onToggleStudied={handleToggleStudied}
           quizIndex={quizIndex}
           quizResult={quizResult}
           quizLastClickedId={quizLastClickedId}
@@ -611,9 +655,9 @@ export default function App() {
         />
       )}
 
-      {/* Friendly Quick-Start Guide Strip (Compact & non-occluding on desktop & mobile) */}
+      {/* Friendly Quick-Start Guide Strip (Tablet/Desktop only so mobile canvas remains uncluttered) */}
       {!presentationMode && !selectedBone && activeTab === null && showQuickGuide && dockCollapsed && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-[102px] md:bottom-[58px] z-20 max-w-[92vw] pointer-events-auto">
+        <div className="hidden sm:flex fixed left-1/2 -translate-x-1/2 bottom-[58px] z-20 max-w-[92vw] pointer-events-auto">
           <div className="px-2.5 py-1.5 rounded-xl bg-[#101826]/95 border border-teal-500/40 shadow-xl flex items-center justify-center gap-1.5 text-[11px]">
             <span className="hidden sm:inline text-slate-200 whitespace-nowrap">
               برای شروع روی استخوان ضربه بزنید:
